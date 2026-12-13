@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Household Hub</title>
+<meta name="description" content="Household Hub: bills, renewals, contracts, ID expiries and trips for our household.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Household Hub">
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>try { if (window.firebase && window.HOUSEHOLD_HUB_FIREBASE_CONFIG && !firebase.apps.length) firebase.initializeApp(window.HOUSEHOLD_HUB_FIREBASE_CONFIG); } catch (e) {}</script>
+<meta name="theme-color" content="#f1f3f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f15" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<script>try { var hp = localStorage.getItem("hh-palette"); if (hp && hp !== "classic") document.documentElement.setAttribute("data-palette", hp); } catch (e) {}</script>
+<style>
+:root {
+  --bg: #f1f3f6; --surface: #ffffff; --ink: #18202e; --muted: #5f6878; --line: #e2e6ec; --field: #f1f3f6;
+  --accent: #17233f; --accent-ink: #ffffff; --band: #17233f; --band-ink: #ffffff; --band-muted: #a9b4cc; --gold: #f4b63f; --gold-ink: #2a1d00; --sky: #d6e4fb; --ok: #1f7a4d; --ok-bg: #e2f3ea;
+  --warn: #a95a06; --warn-bg: #fdf0dc; --bad: #c2272d; --bad-bg: #fde8e8;
+  --shadow: 0 1px 2px rgba(20,22,29,.06), 0 8px 24px rgba(20,22,29,.08); --scrim: rgba(13,14,19,.38);
+  --font: "Schibsted Grotesk", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-palette]) {
+  --bg: #0a0f1c; --surface: #141b2c; --ink: #e9edf5; --muted: #98a2b8; --line: #243049; --field: #1b2438;
+  --accent: #f4b63f; --accent-ink: #2a1d00; --band: #0e1629; --band-muted: #8f9ab4; --sky: #24365c; --ok: #5fd39a; --ok-bg: #12301f; --warn: #f5a524; --warn-bg: #33250e; --bad: #ff7b7b; --bad-bg: #3a1618;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.45); --scrim: rgba(0,0,0,.55); color-scheme: dark; } }
+:root[data-theme="dark"]:not([data-palette]) {
+  --bg: #0a0f1c; --surface: #141b2c; --ink: #e9edf5; --muted: #98a2b8; --line: #243049; --field: #1b2438;
+  --accent: #f4b63f; --accent-ink: #2a1d00; --band: #0e1629; --band-muted: #8f9ab4; --sky: #24365c; --ok: #5fd39a; --ok-bg: #12301f; --warn: #f5a524; --warn-bg: #33250e; --bad: #ff7b7b; --bad-bg: #3a1618;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.45); --scrim: rgba(0,0,0,.55); color-scheme: dark; }
+:root[data-palette="ocean"] { --bg: #eef4fa; --line: #d9e4ee; --field: #f3f7fb; --ink: #0f2233; --muted: #5d7184; --accent: #1d6fb8; }
+:root[data-palette="forest"] { --bg: #eef2ec; --line: #dce4d8; --field: #f4f7f2; --ink: #18251b; --muted: #5f6f62; --accent: #2f7d4f; }
+:root[data-palette="lavender"] { --bg: #f3f0fa; --line: #e4def2; --field: #f8f6fc; --ink: #221b33; --muted: #6d6582; --accent: #7c4dcc; }
+:root[data-palette="sunset"] { --bg: #fdf1ea; --line: #f1ddd2; --field: #fdf6f2; --ink: #2b1a14; --muted: #7d655b; --accent: #d9503a; }
+:root[data-palette="rose"] { --bg: #f1f2f6; --line: #e2e3ea; --field: #f6f7fa; --ink: #15161d; --muted: #6b6e7b; --accent: #e0245e; }
+:root[data-palette="mono"] { --bg: #f3f3f3; --line: #e0e0e0; --field: #f6f6f6; --ink: #111; --muted: #666; --accent: #111; }
+:root[data-palette="midnight"] { --bg: #0b1020; --surface: #141a2e; --ink: #e9ecf5; --muted: #9aa3bd; --line: #232a42; --field: #1a2138; --accent: #f2b632; --accent-ink: #1a1405; --ok: #5fd39a; --ok-bg: #12301f; --warn: #f5a524; --warn-bg: #33270c; --bad: #ff7b7b; --bad-bg: #3a1618; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.45); --scrim: rgba(0,0,0,.55); color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+:root[data-palette] { --band: var(--accent); --band-ink: var(--accent-ink, #fff); --band-muted: color-mix(in srgb, var(--accent-ink, #fff) 70%, var(--accent)); }
+html { scroll-padding-top: 20px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow-x: clip;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 120px max(16px, env(safe-area-inset-left, 0px)); }
+.band { background: var(--band); color: var(--band-ink); margin-inline: calc(50% - 50vw); padding: calc(14px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) 20px max(22px, env(safe-area-inset-left, 0px)); margin-bottom: 22px; }
+.band-in { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.band .top .who { color: var(--band-muted); } .band .top .mini { background: rgba(255,255,255,.12); color: var(--band-ink); min-height: 36px; padding: 6px 14px; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 6px 0 2px; }
+.sum button { border: 0; background: none; color: inherit; padding: 0; text-align: left; display: flex; align-items: baseline; gap: 8px; font-size: 1.15rem; font-weight: 500; min-height: 44px; }
+.sum b { font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.sum .wk b { color: var(--gold); }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 44px; gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
+.strip::-webkit-scrollbar { display: none; }
+.day { scroll-snap-align: start; border: 0; border-radius: 12px; background: rgba(255,255,255,.05); color: var(--band-ink); padding: 6px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; }
+.day.wk { background: rgba(255,255,255,.15); }
+.day.today { background: var(--gold); color: var(--gold-ink); }
+.day .wd { font-size: .7rem; opacity: .75; }
+.day .dn { font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.day .dots { display: flex; gap: 3px; height: 7px; }
+.day .dots i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--band); }
+.day.today .dots i { box-shadow: 0 0 0 1.5px var(--gold); }
+.day:disabled { cursor: default; }
+h1, h2, h3 { margin: 0; letter-spacing: -.015em; text-wrap: balance; }
+h1 { font-size: 1.05rem; font-weight: 600; } h2 { font-size: 1.3rem; font-weight: 600; } h3 { font-size: 1rem; font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<style>
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.page { display: flex; flex-direction: column; gap: 22px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.top .who { color: var(--muted); font-size: .88rem; }
+.btn { border: 0; background: var(--field); border-radius: 999px; padding: 11px 18px; font-weight: 600; min-height: 44px; transition: transform .1s ease; }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.danger { color: var(--bad); background: var(--bad-bg); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .5; }
+.mini { border: 0; background: var(--field); border-radius: 999px; padding: 5px 12px; font-size: .84rem; font-weight: 600; }
+.banner { background: var(--warn-bg); color: var(--warn); border-radius: 14px; padding: 8px 8px 8px 16px; font-weight: 500; font-size: .92rem; display: flex; align-items: center; gap: 10px; }
+.banner span { flex: 1; padding-block: 4px; }
+.x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: inherit; display: grid; place-items: center; }
+.empty { background: var(--surface); border-radius: 20px; padding: 32px 22px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; box-shadow: var(--shadow); }
+.empty h2 { color: var(--ink); } .empty p { margin: 0; max-width: 42ch; }
+.note { color: var(--muted); font-size: .88rem; margin: 0; }
+.lab { color: var(--ink); font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; margin: 6px 0 -12px; align-items: baseline; display: flex; justify-content: space-between; gap: 8px; }
+.lab button { border: 0; background: none; color: var(--accent); font: inherit; letter-spacing: inherit; text-transform: none; font-size: .86rem; font-weight: 600; padding: 0; }
+</style>
+<div class="band"><div class="band-in">
+  <header class="top"><h1>Household Hub</h1><span class="who" id="who"></span></header>
+  <div id="summary" aria-live="polite"></div>
+</div></div>
+<div class="wrap">
+  <div class="banner" id="status" role="status" hidden><span id="statusText"></span><button class="x" id="statusX" type="button" aria-label="Close message">✕</button></div>
+  <div class="alert" id="importBox" hidden></div>
+
+  <section class="empty" id="signIn" hidden>
+    <h2>Sign in to your household</h2>
+    <p>Use the Google account that's been added to this hub. Only the two of you can open it.</p>
+    <button class="btn primary" id="signInBtn" type="button">Sign in with Google</button>
+    <p class="note" id="signInErr" role="alert" style="color:var(--bad)"></p>
+  </section>
+
+<style>
+.hero { display: flex; flex-direction: column; gap: 6px; }
+.hero .big { font-size: clamp(2.6rem, 10vw, 3.5rem); font-weight: 600; letter-spacing: -.045em; line-height: 1; }
+.hero .sub { color: var(--muted); font-size: 1rem; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.stat { background: var(--surface); border-radius: 16px; padding: 12px 10px; box-shadow: 0 0 0 1px var(--line), var(--shadow); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; border: 0; }
+.stat-val { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; white-space: nowrap; }
+.stat-lab { color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.stat.bad { background: var(--bad-bg); box-shadow: none; } .stat.bad .stat-val, .stat.bad .stat-lab { color: var(--bad); }
+.alert { background: var(--warn-bg); border-radius: 18px; padding: 14px 12px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.alert.bad { background: var(--bad-bg); }
+.alert-top { display: flex; gap: 12px; align-items: flex-start; }
+.alert-title { font-weight: 700; flex: 1; }
+.alert-sub { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.alert-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.alert-chip { border: 0; background: var(--surface); border-radius: 999px; padding: 7px 12px; font-size: .86rem; font-weight: 600; display: inline-flex; gap: 6px; min-height: 36px; align-items: center; }
+.alert-chip b { color: var(--warn); } .alert.bad .alert-chip b { color: var(--bad); }
+.rows { display: flex; flex-direction: column; background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; background: transparent; text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.row:last-child { border-bottom: 0; }
+@media (hover: hover) { .row:hover { background: var(--field); } }
+.tile { flex: none; width: 50px; height: 54px; border-radius: 12px; background: var(--field); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.tile b { font-size: 1.35rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tile small { font-size: .74rem; color: var(--muted); font-weight: 600; }
+.row.urgent .tile { background: var(--gold); color: var(--gold-ink); } .row.urgent .tile small { color: inherit; opacity: .8; }
+.row.soon .tile { background: var(--sky); }
+.cat { display: inline-flex; align-items: center; gap: 5px; } .cat i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.grp { font-size: .92rem; font-weight: 600; color: var(--muted); margin: 6px 2px 0; }
+.row.done { opacity: .6; }
+.badge { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .95rem; letter-spacing: -.02em; }
+.rmain { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rname { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rmeta { color: var(--muted); font-size: .85rem; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.rright { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ramt { font-weight: 700; }
+.dl { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .76rem; font-weight: 700; white-space: nowrap; background: var(--field); color: var(--muted); }
+.dl.warn { background: var(--warn-bg); color: var(--warn); } .dl.bad { background: var(--bad-bg); color: var(--bad); } .dl.ok { background: var(--ok-bg); color: var(--ok); }
+.costs { background: var(--surface); border-radius: 18px; padding: 16px; box-shadow: 0 0 0 1px var(--line), var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+.cost { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .9rem; }
+.cost .bar { height: 10px; border-radius: 99px; background: var(--field); overflow: hidden; }
+.cost .bar i { display: block; height: 100%; border-radius: 99px; }
+.cost-total { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; font-weight: 600; }
+</style>
+  <div id="app" class="page">
+  <main id="homePage" class="page">
+    <div class="alert" id="alert" hidden></div>
+    <div class="lab"><span>Coming up</span><button type="button" id="seeAll">See all</button></div>
+    <div class="page" id="upcoming" style="gap:10px"></div>
+    <p class="note" id="upEmpty" hidden>Nothing due in the next 60 days.</p>
+    <div class="lab"><span>Running costs</span></div>
+    <div class="costs" id="costs"></div>
+  </main>
+
+<style>
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 14px; background: var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; border: 0; background: transparent; border-radius: 11px; padding: 8px 13px; font-weight: 500; color: var(--muted); white-space: nowrap; min-height: 38px; }
+.chip[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.search { flex: 1 1 200px; border: 0; background: var(--surface); border-radius: 14px; padding: 11px 14px; box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; }
+.search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.listbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: -10px; color: var(--muted); font-size: .9rem; }
+.listbar select { width: auto; border: 0; background: transparent; color: var(--accent); font-weight: 600; padding: 6px; }
+details.donebox summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 6px 0; }
+details.donebox .rows { margin-top: 10px; }
+</style>
+  <main id="itemsPage" class="page" hidden>
+    <div class="top"><h2>Everything</h2><span class="note num" id="count"></span></div>
+    <div class="seg" id="kindChips" role="group" aria-label="Category"></div>
+    <div class="controls">
+      <div class="seg" id="whoChips" role="group" aria-label="Whose"></div>
+      <input class="search" id="search" type="search" placeholder="Search names and providers" aria-label="Search">
+    </div>
+    <div class="listbar"><label for="sort">Sort by <select id="sort"><option value="due">Due soonest</option><option value="amount">Cost (highest)</option><option value="name">Name (A to Z)</option><option value="cat">Category</option></select></label></div>
+    <div class="rows" id="itemList"></div>
+    <p class="note" id="noMatch" hidden>Nothing matches that filter.</p>
+  </main>
+
+<style>
+.trip { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 10px; border: 0; text-align: left; width: 100%; color: var(--ink); }
+.trip-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.trip-name { font-weight: 700; font-size: 1.1rem; }
+.trip-cd { text-align: right; flex: none; }
+.trip-cd b { display: block; font-size: 1.5rem; letter-spacing: -.03em; line-height: 1.1; }
+.trip-cd span { color: var(--muted); font-size: .8rem; }
+.pbar { height: 8px; border-radius: 99px; background: var(--field); overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.trip.past { opacity: .65; }
+</style>
+  <main id="tripsPage" class="page" hidden>
+    <div class="top"><h2>Trips</h2><button class="btn primary" id="addTrip" type="button">Add trip</button></div>
+    <div class="trips" id="tripList"></div>
+    <p class="note" id="tripEmpty" hidden>No trips yet. Add one with its flights and a packing-and-prep checklist.</p>
+    <details class="donebox" id="pastBox" hidden><summary id="pastSum"></summary><div class="trips" id="pastList" style="margin-top:10px"></div></details>
+  </main>
+  </div>
+</div>
+
+<style>
+.bnav { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+.bnav button { border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: .74rem; font-weight: 600; position: relative; min-height: 48px; }
+.bnav button[aria-current="page"] { color: var(--accent); }
+.bnav button > svg { margin: 5px 0; }
+.bnav .add .ico { width: 44px; height: 32px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin-bottom: 1px; }
+.bnav .add { color: var(--ink); }
+.dot { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 99px; padding: 0 5px; background: var(--bad); color: #fff; font-size: .68rem; line-height: 17px; font-weight: 700; }
+@media (min-width: 700px) { .bnav { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); width: 480px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 6px 8px; } }
+</style>
+<nav class="bnav" id="bnav" aria-label="Main">
+  <button type="button" data-page="home" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span>Home</span><span class="dot" id="navDot" hidden></span></button>
+  <button type="button" data-page="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>All items</span></button>
+  <button type="button" class="add" id="addBtn"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span>Add</span></button>
+  <button type="button" data-page="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-2 1z"/><path d="M3 21h18"/></svg><span>Trips</span></button>
+  <button type="button" id="settingsBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+</nav>
+
+<style>
+.scrim { position: fixed; inset: 0; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { position: relative; background: var(--surface); width: 100%; max-width: 580px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 28px 28px 0 0;
+  padding: 26px max(20px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 18px; animation: up .28s cubic-bezier(.2,.9,.3,1); }
+.sheet::before { content: ""; position: absolute; top: 9px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 99px; background: var(--line); }
+@media (min-width: 700px) { .scrim { align-items: center; } .sheet { border-radius: 28px; } .sheet::before { display: none; } }
+@keyframes up { from { transform: translateY(40px); opacity: .5; } to { transform: none; opacity: 1; } }
+.shead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.shead .close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--field); }
+.hero-card { border-radius: 20px; padding: 18px; color: #fff; display: flex; flex-direction: column; gap: 14px; }
+.hero-card .hc-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.hero-card .hc-amt { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.hero-card .hc-sub { opacity: .85; font-size: .88rem; }
+.hero-card .hc-due { background: rgba(255,255,255,.2); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: .86rem; align-self: flex-start; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+.kv dt { color: var(--muted); font-size: .88rem; }
+.kv dd { margin: 0; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.box { background: var(--field); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.frow { display: flex; gap: 10px; flex-wrap: wrap; }
+.frow > * { flex: 1 1 140px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); font-weight: 500; }
+label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); font-size: .95rem; }
+label.check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+input, select, textarea { border: 0; box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; padding: 11px 13px; background: var(--surface); color: var(--ink); width: 100%; font-size: 16px; }
+input:focus, select:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+textarea { resize: vertical; min-height: 64px; }
+.err { color: var(--bad); font-size: .88rem; font-weight: 500; } .err:empty { display: none; }
+.hint { color: var(--warn); font-size: .84rem; font-weight: 500; } .hint:empty { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hist li:last-child { border-bottom: 0; padding-bottom: 0; }
+.hist .when { color: var(--muted); font-size: .82rem; }
+.change { font-weight: 600; } .change.up { color: var(--bad); } .change.down { color: var(--ok); }
+.choose { display: grid; gap: 10px; }
+.choose button { display: flex; gap: 14px; align-items: center; text-align: left; border: 0; border-radius: 16px; background: var(--field); padding: 14px; }
+.choose b { display: block; } .choose span span { color: var(--muted); font-size: .88rem; }
+.flight { background: var(--surface); border-radius: 14px; padding: 12px; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; }
+.flight-line { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+.route { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.checklist label { padding: 6px 0; }
+.checklist .done span { text-decoration: line-through; color: var(--muted); }
+.pal-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pal { border: 0; border-radius: 14px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.pal[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 2px var(--accent); }
+.pal i { width: 22px; height: 22px; border-radius: 50%; }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; z-index: 40; font-weight: 500; max-width: calc(100% - 32px); box-shadow: var(--shadow); }
+.cal { color: var(--accent); font-weight: 600; font-size: .92rem; text-decoration: none; }
+</style>
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  var db = null, items = [], trips = [], loaded = false, me = "", demo = false, readOnly = false;
+  var settings = { people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 };
+  var page = "home", kindFilter = "all", whoFilter = "all", query = "", sortBy = "due";
+  try { sortBy = localStorage.getItem("hh-sort") || "due"; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (k === "text") n.textContent = v;
+      else if (k === "class") n.className = v;
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), v);
+      else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  // ---------- Reference data ----------
+  var CATS = [
+    ["Insurance", "#2f62c9"], ["Energy", "#d47b0f"], ["Water", "#1389a8"], ["Council tax", "#6b55cf"], ["Broadband", "#0f8574"],
+    ["Mobile", "#cf2f6a"], ["Tax", "#b33d2c"], ["Car", "#4a5568"], ["Identity", "#86622d"], ["Home", "#2d8040"],
+    ["Subscriptions", "#9532ad"], ["TV licence", "#38609c"], ["Other", "#6b6e7b"]
+  ];
+  function catColor(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i][1]; return "#6b6e7b"; }
+  var FREQ = [["monthly", "Monthly"], ["quarterly", "Every 3 months"], ["yearly", "Yearly"], ["2y", "Every 2 years"], ["oneoff", "One-off / no repeat"]];
+  var FREQ_SHORT = { monthly: "/ month", quarterly: "/ quarter", yearly: "/ year", "2y": "/ 2 years", oneoff: "" };
+  var PAY = [["dd", "Direct debit"], ["card", "Card (auto-pay)"], ["transfer", "Bank transfer"], ["manual", "Pay manually"], ["na", "Not applicable"]];
+  function labelOf(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
+
+  // ---------- Formatting & dates ----------
+  function money(p) {
+    var v = (p || 0) / 100;
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: settings.currency || "GBP", maximumFractionDigits: v % 1 ? 2 : 0 }).format(v); } catch (e) { return v.toFixed(2); }
+  }
+  function toPence(s) { s = String(s || "").replace(/[^0-9.,]/g, "").replace(",", "."); if (!s) return NaN; var v = parseFloat(s); return isFinite(v) ? Math.round(v * 100) : NaN; }
+  function penceIn(p) { return p ? (p / 100).toFixed(2) : ""; }
+  function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function parse(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function today() { return ymd(new Date()); }
+  function daysUntil(s) { if (!s) return null; var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((parse(s) - n) / 864e5); }
+  function fmt(s, withYear) { if (!s) return ""; return parse(s).toLocaleDateString("en-GB", withYear === false ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }); }
+  function addMonths(s, m) { var d = parse(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + m); var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return ymd(d); }
+  var STEP = { monthly: 1, quarterly: 3, yearly: 12, "2y": 24 };
+  // The next upcoming date: a repeating date that has passed rolls forward on its own, so nothing needs marking as paid.
+  function effDue(i) {
+    if (!i.due) return "";
+    var m = STEP[i.freq], s = i.due, t = today(), n = 0;
+    if (!m) return s;
+    while (s < t && n++ < 600) s = addMonths(i.due, m * n);
+    return s;
+  }
+  function monthly(i) { if (!i.amountP) return 0; return { monthly: i.amountP, quarterly: i.amountP / 3, yearly: i.amountP / 12, "2y": i.amountP / 24 }[i.freq] || 0; }
+  function initials(n) { var w = String(n || "?").replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean); if (!w.length) return "?"; return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function now() { return new Date().toISOString(); }
+  function who(h) { return h || "Shared"; }
+  function remindOf(i) { return i.remindDays != null && i.remindDays !== "" ? Number(i.remindDays) : (i.category === "Identity" ? 180 : settings.remindDays || 30); }
+  function dateWord(i) { return i.category === "Identity" ? "Expires" : i.freq === "monthly" || i.freq === "quarterly" ? "Next payment" : "Renews"; }
+
+  // bad = date passed (one-off) or within 7 days; warn = inside the item's reminder window; ok = later.
+  function urgencyOf(d, rd) { if (d === null) return ""; if (d <= 7) return "bad"; if (d <= rd) return "warn"; return "ok"; }
+  function urgency(i) { return urgencyOf(daysUntil(effDue(i)), remindOf(i)); }
+  function dlText(d) { return d === null ? "" : d < 0 ? "Date passed" : d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 60 ? d + "d left" : d < 365 ? Math.round(d / 30.4) + " months" : (d / 365).toFixed(d < 730 ? 1 : 0) + " years"; }
+  function dlBadge(d, u) { if (d === null) return null; return el("span", { class: "dl " + (u === "ok" ? "" : u), text: dlText(d) }); }
+  function looksSensitive(s) { return /\d[\d\s-]{10,}\d/.test(String(s || "")); }
+  var SENS_MSG = "That looks like an account or card number. Keep those in your password manager, not here.";
+
+  var tt = null;
+  function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
+  var dismissed = "";
+  function setStatus(m) { $("statusText").textContent = m || ""; $("status").hidden = !m || m === dismissed; }
+  $("statusX").addEventListener("click", function () { dismissed = $("statusText").textContent; $("status").hidden = true; });
+  function writeFailed(e) {
+    var c = e && e.code;
+    if (c === "permission-denied") showNotAllowed();
+    else if (c === "resource-exhausted") toast("The free daily limit is reached. Try again tomorrow.");
+    else toast("Couldn't save. Check your connection and try again.");
+  }
+
+  // ---------- Rows ----------
+  function badge(i) { var b = el("span", { class: "badge", "aria-hidden": "true", text: initials(i.name) }); b.style.background = "linear-gradient(140deg," + catColor(i.category) + ", color-mix(in srgb," + catColor(i.category) + " 70%, #000))"; return b; }
+  // One row per item. With ev = {date, contract: true} it shows the contract end instead of the next date.
+  function itemRow(i, ev) {
+    var date = ev && ev.contract ? i.contractEnd : effDue(i);
+    var d = daysUntil(date), u = ev && ev.contract ? urgencyOf(d, Math.max(remindOf(i), 30)) : urgency(i);
+    var when = !date ? "No date" : ev && ev.contract ? "Contract ends " + fmt(date) : dateWord(i) + " " + fmt(date);
+    var dot = el("i"); dot.style.background = catColor(i.category);
+    var meta = [el("span", { class: "cat" }, [dot, el("span", { text: i.category || "Other" })])];
+    if (i.provider) meta.push(el("span", { text: "· " + i.provider }));
+    if (i.pay && i.pay !== "na") meta.push(el("span", { text: "· " + labelOf(PAY, i.pay) }));
+    meta.push(el("span", { text: "· " + who(i.owner) }));
+    var amt = i.amountP ? money(i.amountP) + (FREQ_SHORT[i.freq] ? " " + FREQ_SHORT[i.freq] : "") : "";
+    return el("button", { type: "button", class: "row" + (u === "bad" ? " urgent" : u === "warn" ? " soon" : ""),
+      "aria-label": i.name + ", " + when + (amt ? ", " + amt : ""), onclick: function () { openItem(i.id); } }, [
+      tile(date),
+      el("span", { class: "rmain" }, [el("span", { class: "rname", text: (i.name || "Untitled") + (ev && ev.contract ? " contract ends" : "") }), el("span", { class: "rmeta" }, meta)]),
+      el("span", { class: "rright" }, [amt ? el("span", { class: "ramt num", text: amt }) : null, dlBadge(d, u)])
+    ]);
+  }
+  function tile(date) {
+    if (!date) return el("span", { class: "tile", "aria-hidden": "true" }, [el("small", { text: "No date" })]);
+    var p = parse(date);
+    return el("span", { class: "tile", "aria-hidden": "true" }, [el("b", { text: String(p.getDate()) }), el("small", { text: p.toLocaleDateString("en-GB", { month: "short" }) })]);
+  }
+  function tripRowSmall(t) {
+    var d = daysUntil(t.start);
+    var b = tile(t.start);
+    var cl = t.checklist || [], left = cl.filter(function (c) { return !c.done; }).length;
+    return el("button", { type: "button", class: "row" + (d <= 7 && left ? " soon" : ""), onclick: function () { openTrip(t.id); } }, [
+      b,
+      el("span", { class: "rmain" }, [el("span", { class: "rname", text: t.name || "Trip" }), el("span", { class: "rmeta" }, [el("span", { text: "Trip, " + fmt(t.start, false) + (t.end ? " to " + fmt(t.end, false) : "") }), left ? el("span", { text: "· " + left + " to do" }) : null])]),
+      el("span", { class: "rright" }, [el("span", { class: "dl", text: d === 0 ? "Today" : d + "d to go" })])
+    ]);
+  }
+
+  // Every dated thing: each item's next date, plus contract end dates.
+  function events() {
+    var ev = [];
+    items.forEach(function (i) {
+      var e = effDue(i); if (e) ev.push({ date: e, i: i });
+      if (i.contractEnd && i.contractEnd !== e) ev.push({ date: i.contractEnd, i: i, contract: true });
+    });
+    return ev;
+  }
+
+  // ---------- Home ----------
+  function renderHome() {
+    var ev = events();
+    var in30 = ev.filter(function (e) { var d = daysUntil(e.date); return !e.contract && d >= 0 && d <= 30 && e.i.amountP; });
+    var due30 = in30.reduce(function (s, e) { return s + e.i.amountP; }, 0);
+    var week = ev.filter(function (e) { var d = daysUntil(e.date); return d <= 7; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var month = ev.filter(function (e) { var d = daysUntil(e.date); return d >= 0 && d <= 30; });
+    var monthlyTotal = items.reduce(function (s, i) { return s + monthly(i); }, 0);
+    var weekN = ev.filter(function (e) { var d = daysUntil(e.date); return d >= 0 && d <= 7; }).length;
+    var sm = $("summary"); sm.textContent = "";
+    if (loaded && db) {
+      function go() { $("upcoming").scrollIntoView({ behavior: "smooth" }); }
+      sm.appendChild(el("div", { class: "sum" }, [
+        el("button", { type: "button", class: "wk", onclick: go }, [el("b", { text: String(weekN) }), el("span", { text: "this week" })]),
+        el("button", { type: "button", onclick: go }, [el("b", { text: String(month.length) }), el("span", { text: "within a month" })])
+      ]));
+      var byDay = {};
+      ev.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
+      trips.forEach(function (t) { if (t.start) (byDay[t.start] = byDay[t.start] || []).push({ trip: t }); });
+      var strip = el("div", { class: "strip", role: "group", "aria-label": "The next 31 days" });
+      for (var k = 0; k <= 30; k++) {
+        var dt = new Date(); dt.setDate(dt.getDate() + k);
+        var key = ymd(dt), on = byDay[key] || [];
+        var dots = el("span", { class: "dots" });
+        on.slice(0, 3).forEach(function (e) { var i = el("i"); i.style.background = e.trip ? "var(--sky)" : catColor(e.i.category); dots.appendChild(i); });
+        var names = on.map(function (e) { return e.trip ? (e.trip.name || "Trip") : e.i.name; }).join(", ");
+        var btn = el("button", { type: "button", class: "day" + (k === 0 ? " today" : k <= 7 ? " wk" : ""),
+          "aria-label": dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + (names ? ": " + names : ", nothing due"),
+          title: names || null }, [
+          el("span", { class: "wd", text: k === 0 ? "Today" : dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2) }),
+          el("span", { class: "dn", text: String(dt.getDate()) }), dots ]);
+        if (on.length) (function (first) { btn.addEventListener("click", function () { if (first.trip) openTrip(first.trip.id); else openItem(first.i.id); }); })(on[0]); else btn.disabled = true;
+        strip.appendChild(btn);
+      }
+      sm.appendChild(strip);
+    }
+    $("alert").hidden = true;
+
+    var up = ev.filter(function (e) { return daysUntil(e.date) <= 60; }).map(function (e) { return { d: e.date, row: itemRow(e.i, e) }; });
+    trips.forEach(function (t) { var d = daysUntil(t.start); if (d !== null && d >= 0 && d <= 60) up.push({ d: t.start, row: tripRowSmall(t) }); });
+    up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    var ul = $("upcoming"); ul.textContent = "";
+    [["This week", -99999, 7], ["Later this month", 8, 30], ["In the next two months", 31, 60]].forEach(function (g) {
+      var rows = up.filter(function (x) { var d = daysUntil(x.d); return d >= g[1] && d <= g[2]; });
+      if (!rows.length) return;
+      ul.appendChild(el("h3", { class: "grp", text: g[0] }));
+      var box = el("div", { class: "rows" }); rows.forEach(function (x) { box.appendChild(x.row); }); ul.appendChild(box);
+    });
+    ul.hidden = !up.length; $("upEmpty").hidden = !(loaded && !up.length);
+
+    var byCat = {};
+    items.forEach(function (i) { var m = monthly(i); if (m) byCat[i.category || "Other"] = (byCat[i.category || "Other"] || 0) + m; });
+    var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
+    var max = cats.length ? byCat[cats[0]] : 1;
+    var cb = $("costs"); cb.textContent = "";
+    if (!cats.length) cb.appendChild(el("p", { class: "note", text: "Add items with a cost to see what the household spends each month." }));
+    cats.forEach(function (c) {
+      var bar = el("i"); bar.style.width = Math.max(3, byCat[c] / max * 100) + "%"; bar.style.background = catColor(c);
+      cb.appendChild(el("div", { class: "cost" }, [el("span", { text: c }), el("span", { class: "bar", "aria-hidden": "true" }, [bar]), el("span", { class: "num", text: money(Math.round(byCat[c])) + " / mo" })]));
+    });
+    if (cats.length) cb.appendChild(el("div", { class: "cost-total" }, [el("span", { text: "About " + money(Math.round(monthlyTotal)) + " a month" }), el("span", { class: "num", text: money(Math.round(monthlyTotal * 12)) + " a year" })]));
+    $("navDot").hidden = !week.length; $("navDot").textContent = week.length;
+  }
+
+  // ---------- Items page ----------
+  function renderItems() {
+    var kc = $("kindChips"); kc.textContent = "";
+    var used = CATS.map(function (c) { return c[0]; }).filter(function (c) { return items.some(function (i) { return i.category === c; }); });
+    if (kindFilter !== "all" && used.indexOf(kindFilter) === -1) kindFilter = "all";
+    ["all"].concat(used).forEach(function (o) {
+      var n = o === "all" ? items.length : items.filter(function (i) { return i.category === o; }).length;
+      kc.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === o), text: (o === "all" ? "All" : o) + (loaded ? " " + n : ""), onclick: function () { kindFilter = o; render(); } }));
+    });
+    var wc = $("whoChips"); wc.textContent = "";
+    ["all"].concat(settings.people, ["Shared"]).forEach(function (o) {
+      wc.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(whoFilter === o), text: o === "all" ? "Everyone" : o, onclick: function () { whoFilter = o; render(); } }));
+    });
+    var q = query.trim().toLowerCase();
+    function match(i) {
+      if (kindFilter !== "all" && i.category !== kindFilter) return false;
+      if (whoFilter !== "all" && who(i.owner) !== whoFilter) return false;
+      if (q && ((i.name || "") + " " + (i.provider || "") + " " + (i.category || "")).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    }
+    function cmp(a, b) {
+      var bn = (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "amount") return (monthly(b) || b.amountP / 12 || 0) - (monthly(a) || a.amountP / 12 || 0) || bn;
+      if (sortBy === "name") return bn;
+      if (sortBy === "cat") return (a.category || "").localeCompare(b.category || "") || bn;
+      var da = effDue(a), dbb = effDue(b);
+      if (!da) return 1; if (!dbb) return -1; return da < dbb ? -1 : da > dbb ? 1 : bn;
+    }
+    var vis = items.filter(match).sort(cmp);
+    var list = $("itemList"); list.textContent = "";
+    vis.forEach(function (i) { list.appendChild(itemRow(i)); });
+    list.hidden = !vis.length;
+    $("count").textContent = loaded ? vis.length + " item" + (vis.length === 1 ? "" : "s") : "";
+    $("noMatch").hidden = !(loaded && !vis.length);
+    $("noMatch").textContent = items.length ? "Nothing matches that filter." : "Nothing here yet. Tap Add to put in your first item.";
+    $("sort").value = sortBy;
+  }
+
+  // ---------- Trips page ----------
+  function tripCard(t) {
+    var d = daysUntil(t.start), de = daysUntil(t.end || t.start), past = de !== null && de < 0;
+    var cl = t.checklist || [], done = cl.filter(function (c) { return c.done; }).length;
+    var bar = el("i"); bar.style.width = (cl.length ? done / cl.length * 100 : 0) + "%";
+    var cd = past ? el("div", { class: "trip-cd" }, [el("span", { text: "Back " + fmt(t.end || t.start) })])
+      : d <= 0 ? el("div", { class: "trip-cd" }, [el("b", { text: "Now" }), el("span", { text: "enjoy it" })])
+      : el("div", { class: "trip-cd" }, [el("b", { class: "num", text: String(d) }), el("span", { text: d === 1 ? "day to go" : "days to go" })]);
+    var fl = (t.flights || []).length;
+    return el("button", { type: "button", class: "trip" + (past ? " past" : ""), onclick: function () { openTrip(t.id); } }, [
+      el("div", { class: "trip-top" }, [el("div", {}, [el("div", { class: "trip-name", text: t.name || "Trip" }), el("div", { class: "note", text: (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") })]), cd]),
+      el("div", { class: "note", text: (fl ? fl + " flight" + (fl === 1 ? "" : "s") + " · " : "") + (cl.length ? done + " of " + cl.length + " prep done" : "No checklist") + " · " + (who(t.travellers) === "Shared" ? "Both of us" : t.travellers) }),
+      cl.length ? el("div", { class: "pbar", "aria-hidden": "true" }, [bar]) : null
+    ]);
+  }
+  function renderTrips() {
+    var up = trips.filter(function (t) { var de = daysUntil(t.end || t.start); return de === null || de >= 0; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    var past = trips.filter(function (t) { return up.indexOf(t) === -1; }).sort(function (a, b) { return a.start > b.start ? -1 : 1; });
+    var l = $("tripList"); l.textContent = ""; up.forEach(function (t) { l.appendChild(tripCard(t)); });
+    $("tripEmpty").hidden = !(loaded && !up.length);
+    $("pastBox").hidden = !past.length; $("pastSum").textContent = "Past trips (" + past.length + ")";
+    var pl = $("pastList"); pl.textContent = ""; past.forEach(function (t) { pl.appendChild(tripCard(t)); });
+    $("addTrip").hidden = readOnly;
+  }
+
+  function render() {
+    renderHome(); renderItems(); renderTrips();
+    ["home", "items", "trips"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
+    $("summary").hidden = page !== "home";
+    Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
+    $("bnav").hidden = !db || !$("signIn").hidden;
+    $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly;
+    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip();
+  }
+  function goPage(p) { page = p; render(); window.scrollTo(0, 0); }
+  Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.addEventListener("click", function () { goPage(b.getAttribute("data-page")); }); });
+  $("seeAll").addEventListener("click", function () { goPage("items"); });
+  $("search").addEventListener("input", function (e) { query = e.target.value; renderItems(); });
+  $("sort").addEventListener("change", function (e) { sortBy = e.target.value; try { localStorage.setItem("hh-sort", sortBy); } catch (x) {} renderItems(); });
+
+  // ---------- Sheet ----------
+  var mode = null, openId = null, lastFocus = null;
+  function openSheet() { lastFocus = document.activeElement; $("scrim").hidden = false; }
+  function closeSheet() { $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
+  $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) closeSheet(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("scrim").hidden) closeSheet(); });
+  function head(title, sub) {
+    return el("div", { class: "shead" }, [el("div", {}, [el("h2", { id: "sheetTitle", text: title }), sub ? el("p", { class: "note", text: sub }) : null]), el("button", { class: "close", type: "button", "aria-label": "Close", text: "✕", onclick: closeSheet })]);
+  }
+  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+
+  $("addBtn").addEventListener("click", function () {
+    mode = "choose"; openSheet(); var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Add to the hub"));
+    function opt(t, d, fn) { return el("button", { type: "button", onclick: fn }, [el("span", {}, [el("b", { text: t }), el("span", { text: d })])]); }
+    s.appendChild(el("div", { class: "choose" }, [
+      opt("Bill, renewal or contract", "Insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
+      opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
+      opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); })
+    ]));
+  });
+  $("addTrip").addEventListener("click", function () { openTripForm(null); });
+
+  // ---------- Item detail ----------
+  function openItem(id) { openId = id; mode = "item"; openSheet(); renderItem(); $("sheet").scrollTop = 0; }
+  function calLink(i) {
+    var due = effDue(i); if (!due) return null;
+    var d = daysUntil(due), rd = remindOf(i);
+    var r = parse(due); r.setDate(r.getDate() - Math.min(rd, Math.max(0, d)));
+    var e = new Date(r); e.setDate(e.getDate() + 1);
+    var title = "Household Hub: " + i.name + " " + dateWord(i).toLowerCase() + " " + fmt(due);
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(title) + "&dates=" + ymd(r).replace(/-/g, "") + "/" + ymd(e).replace(/-/g, "") + "&details=" + encodeURIComponent("Reminder from Household Hub.");
+  }
+  function renderItem() {
+    var i = byId(items, openId), s = $("sheet"); if (!i) { closeSheet(); return; }
+    s.textContent = "";
+    s.appendChild(head(i.name || "Untitled", (i.category || "Other") + (i.provider ? " · " + i.provider : "")));
+    var hc = el("div", { class: "hero-card" });
+    hc.style.background = "linear-gradient(140deg," + catColor(i.category) + ", color-mix(in srgb," + catColor(i.category) + " 65%, #000))";
+    var due = effDue(i), d = daysUntil(due);
+    hc.appendChild(el("div", { class: "hc-top" }, [
+      el("div", {}, [el("div", { class: "hc-amt num", text: i.amountP ? money(i.amountP) : "No cost" }), el("div", { class: "hc-sub", text: i.amountP ? labelOf(FREQ, i.freq) : "" })]),
+      el("span", { class: "hc-sub", text: who(i.owner) })
+    ]));
+    hc.appendChild(el("span", { class: "hc-due", text: due ? dateWord(i) + ": " + fmt(due) + " (" + dlText(d) + ")" : "No date set" }));
+    s.appendChild(hc);
+    if (due && d < 0) s.appendChild(el("div", { class: "banner" }, [el("span", { text: "This date has passed. Edit it if there's a new one." })]));
+    var kv = el("dl", { class: "kv" });
+    function kvr(k, v) { if (!v) return; kv.appendChild(el("dt", { text: k })); kv.appendChild(el("dd", {}, [el("span", { text: v })])); }
+    kvr("Company", i.provider);
+    kvr("Cost", i.amountP ? money(i.amountP) + " " + (FREQ_SHORT[i.freq] || "one-off") + (monthly(i) && i.freq !== "monthly" ? " (about " + money(Math.round(monthly(i))) + " a month)" : "") : "");
+    kvr("Frequency", labelOf(FREQ, i.freq));
+    kvr("Payment method", i.pay && i.pay !== "na" ? labelOf(PAY, i.pay) : "");
+    kvr("Contract ends", i.contractEnd ? fmt(i.contractEnd) + " (" + dlText(daysUntil(i.contractEnd)) + ")" : "");
+    kvr("Reminder", remindOf(i) + " days before");
+    kvr("Documents", i.docWhere);
+    kvr("Reference", i.ref);
+    kvr("Notes", i.notes);
+    s.appendChild(kv);
+    var cl = calLink(i);
+    if (cl && d >= 0) s.appendChild(el("a", { class: "cal", href: cl, target: "_blank", rel: "noopener", text: "Add a reminder to Google Calendar ↗" }));
+    if (!readOnly) {
+      var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+      del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_items/" + i.id); });
+      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", text: "Edit details", onclick: function () { openForm(i.id); } }), del]));
+    }
+  }
+
+  // ---------- Item form ----------
+  function opts(sel, list, val) { list.forEach(function (o) { sel.appendChild(el("option", { value: o[0], text: o[1] })); }); if (val != null) sel.value = val; return sel; }
+  function openForm(id, cat) {
+    var i = id ? byId(items, id) : null;
+    mode = "form"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    var isId = (i ? i.category : cat) === "Identity";
+    s.appendChild(head(i ? "Edit details" : isId ? "Add an ID or document" : "Add a bill or renewal", i ? null : "Both of you will see it straight away."));
+    var catSel = opts(el("select", { id: "fCat" }), CATS.map(function (c) { return [c[0], c[0]]; }));
+    var whoSel = opts(el("select", { id: "fWho" }), ["Shared"].concat(settings.people).map(function (p) { return [p, p]; }));
+    var form = el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveItem(i); } }, [
+      el("label", { for: "fName" }, ["Name", el("input", { id: "fName", required: "required", autocomplete: "off", placeholder: isId ? "e.g. Emily's passport" : "e.g. Car insurance" })]),
+      el("div", { class: "frow" }, [el("label", { for: "fProv" }, [isId ? "Issued by (optional)" : "Company", el("input", { id: "fProv", autocomplete: "off", placeholder: isId ? "e.g. HM Passport Office" : "e.g. Octopus Energy" })]), el("label", { for: "fCat" }, ["Category", catSel])]),
+      el("div", { class: "frow" }, [el("label", { for: "fAmt" }, ["Cost" + (isId ? " (optional)" : ""), el("input", { id: "fAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })]), el("label", { for: "fFreq" }, ["Frequency", opts(el("select", { id: "fFreq" }), FREQ)])]),
+      el("div", { class: "frow" }, [el("label", { for: "fDue", id: "fDueLab" }, [isId ? "Expiry date" : "Next payment or renewal date", el("input", { id: "fDue", type: "date" })]), el("label", { for: "fPay" }, ["Payment method", opts(el("select", { id: "fPay" }), PAY)])]),
+      el("p", { class: "note", id: "fRollNote", text: "Repeating dates move forward on their own once they pass, so you never need to update them." }),
+      el("div", { class: "frow" }, [
+        el("label", { for: "fEnd" }, ["Contract end date (optional)", el("input", { id: "fEnd", type: "date" })]),
+        el("label", { for: "fWho" }, ["Whose", whoSel]),
+        el("label", { for: "fRem" }, ["Flag as due soon (days before)", el("input", { id: "fRem", type: "number", min: "0", max: "400", inputmode: "numeric" })])
+      ]),
+      el("label", { for: "fDoc" }, ["Where the documents are (optional)", el("input", { id: "fDoc", autocomplete: "off" })]),
+      el("label", { for: "fRef" }, ["Policy or customer reference (optional)", el("input", { id: "fRef", autocomplete: "off" })]),
+      el("div", { class: "hint", id: "fRefHint" }),
+      el("label", { for: "fNotes" }, ["Notes (optional)", el("textarea", { id: "fNotes", placeholder: "e.g. call retentions before renewing for a better deal" })]),
+      el("div", { class: "hint", id: "fNotesHint" }),
+      el("p", { class: "note", text: "Keep passwords, card numbers, bank details and ID scans in your password manager. Note here where they are instead." }),
+      el("div", { class: "err", id: "fErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "fSave", text: i ? "Save changes" : "Add" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (i) openItem(i.id); else closeSheet(); } })])
+    ]);
+    s.appendChild(form);
+    var v = i || {};
+    $("fName").value = v.name || ""; catSel.value = v.category || cat || "Insurance"; $("fProv").value = v.provider || "";
+    $("fAmt").value = penceIn(v.amountP); $("fFreq").value = v.freq || (isId ? "oneoff" : "monthly"); $("fPay").value = v.pay || (isId ? "na" : "dd");
+    $("fDue").value = v.due ? effDue(v) : ""; $("fEnd").value = v.contractEnd || ""; whoSel.value = who(v.owner);
+    $("fRem").value = i ? remindOf(i) : (isId ? 180 : settings.remindDays || 30);
+    $("fDoc").value = v.docWhere || ""; $("fRef").value = v.ref || ""; $("fNotes").value = v.notes || "";
+    function sync() { $("fRollNote").hidden = $("fFreq").value === "oneoff"; }
+    $("fFreq").addEventListener("change", sync); sync();
+    [["fRef", "fRefHint"], ["fNotes", "fNotesHint"]].forEach(function (p) { function chk() { $(p[1]).textContent = looksSensitive($(p[0]).value) ? SENS_MSG : ""; } $(p[0]).addEventListener("input", chk); chk(); });
+    s.scrollTop = 0; if (!i) setTimeout(function () { try { $("fName").focus(); } catch (e) {} }, 50);
+  }
+  function saveItem(i) {
+    var err = $("fErr"); err.textContent = "";
+    var name = $("fName").value.trim();
+    if (!name) { err.textContent = "Give it a name."; return; }
+    var amt = $("fAmt").value.trim() ? toPence($("fAmt").value) : 0;
+    if (!isFinite(amt) || amt < 0) { err.textContent = "Enter the cost as a number, like 35.99, or leave it blank."; return; }
+    if (looksSensitive($("fRef").value) || looksSensitive($("fNotes").value)) { err.textContent = SENS_MSG + " Remove it to save."; return; }
+    var rem = parseInt($("fRem").value, 10);
+    var body = {
+      name: name, category: $("fCat").value, provider: $("fProv").value.trim(), amountP: amt, freq: $("fFreq").value,
+      due: $("fDue").value || "", pay: $("fPay").value, contractEnd: $("fEnd").value || "", owner: $("fWho").value,
+      remindDays: isFinite(rem) ? rem : null, docWhere: $("fDoc").value.trim(), ref: $("fRef").value.trim(), notes: $("fNotes").value.trim(), updatedAt: now()
+    };
+    $("fSave").disabled = true;
+    var p;
+    if (i) p = db.doc("hh_items/" + i.id).update(body).then(function () { toast("Saved"); openItem(i.id); });
+    else {
+      body.createdAt = now(); body.addedBy = me;
+      var nid = db.collection("hh_items").doc().id;
+      p = db.doc("hh_items/" + nid).set(body).then(function () { toast("Added"); openItem(nid); });
+    }
+    p.catch(function (e) { var b = $("fSave"); if (b) b.disabled = false; writeFailed(e); });
+  }
+  function removeDoc(path) { db.doc(path).delete().then(function () { toast("Deleted"); closeSheet(); }, writeFailed); }
+
+  // ---------- Trips ----------
+  var PREP = ["Passports valid for 6+ months after return", "Travel insurance covers these dates", "EHIC / GHIC card packed", "Online check-in done", "Airport parking or transfer booked", "Currency or travel card sorted", "Someone to water plants / feed pets"];
+  function openTrip(id) { openId = id; mode = "trip"; openSheet(); renderTrip(); $("sheet").scrollTop = 0; }
+  function renderTrip() {
+    var t = byId(trips, openId), s = $("sheet"); if (!t) { closeSheet(); return; }
+    var add = $("clNew") ? $("clNew").value : "";
+    s.textContent = "";
+    s.appendChild(head(t.name || "Trip", (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") + " · " + who(t.travellers)));
+    // Passport check against stored ID expiries
+    var warn = items.filter(function (i) { return i.category === "Identity" && i.due && /passport/i.test(i.name) && daysUntil(i.due) < daysUntil(t.end || t.start) + 182; });
+    warn.forEach(function (i) { s.appendChild(el("div", { class: "banner" }, [el("span", { text: i.name + " expires " + fmt(i.due) + ", less than 6 months after this trip. Some countries won't let you in." })])); });
+    (t.flights || []).forEach(function (f) {
+      s.appendChild(el("div", { class: "flight" }, [
+        el("div", { class: "flight-line" }, [el("span", { class: "route", text: (f.from || "?") + " → " + (f.to || "?") }), el("span", { text: [f.airline, f.no].filter(Boolean).join(" ") })]),
+        el("div", { class: "note", text: [f.date ? fmt(f.date) : "", f.time, f.ref ? "Ref " + f.ref : ""].filter(Boolean).join(" · ") })
+      ]));
+    });
+    if (t.stay) s.appendChild(el("dl", { class: "kv" }, [el("dt", { text: "Staying at" }), el("dd", { text: t.stay })]));
+    var cl = t.checklist || [];
+    var ul = el("ul", { class: "checklist" });
+    cl.forEach(function (c, ix) {
+      var cb = el("input", { type: "checkbox", id: "cl" + ix }); cb.checked = !!c.done; cb.disabled = readOnly;
+      cb.addEventListener("change", function () { var n = cl.slice(); n[ix] = { text: c.text, done: cb.checked }; db.doc("hh_trips/" + t.id).update({ checklist: n, updatedAt: now() }).catch(writeFailed); });
+      ul.appendChild(el("li", { class: c.done ? "done" : "" }, [el("label", { class: "check", for: "cl" + ix }, [cb, el("span", { text: c.text })])]));
+    });
+    var box = el("div", { class: "box" }, [el("h3", { text: "Before we go (" + cl.filter(function (c) { return c.done; }).length + " of " + cl.length + ")" }), ul]);
+    if (!readOnly) {
+      box.appendChild(el("form", { class: "frow", onsubmit: function (e) { e.preventDefault(); var v = $("clNew").value.trim(); if (!v) return; db.doc("hh_trips/" + t.id).update({ checklist: cl.concat([{ text: v, done: false }]), updatedAt: now() }).then(function () { $("clNew").value = ""; }, writeFailed); } }, [
+        el("input", { id: "clNew", autocomplete: "off", placeholder: "Add a to-do", "aria-label": "Add a to-do" }), el("button", { class: "btn", type: "submit", text: "Add", style: "flex:0 0 auto" })
+      ]));
+    }
+    s.appendChild(box);
+    if ($("clNew")) $("clNew").value = add;
+    if (t.notes) s.appendChild(el("dl", { class: "kv" }, [el("dt", { text: "Notes" }), el("dd", { text: t.notes })]));
+    if (!readOnly) {
+      var del = el("button", { class: "btn danger", type: "button", text: "Delete trip" }), armed = false;
+      del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete trip"; }, 4000); return; } removeDoc("hh_trips/" + t.id); });
+      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn", type: "button", text: "Edit trip", onclick: function () { openTripForm(t.id); } }), del]));
+    }
+  }
+  function flightRow(f) {
+    f = f || {};
+    function inp(k, ph, type) { var n = el("input", { "data-k": k, placeholder: ph, autocomplete: "off", type: type || "text", "aria-label": ph }); n.value = f[k] || ""; return n; }
+    var row = el("div", { class: "flight fl-row" }, [
+      el("div", { class: "frow" }, [inp("from", "From (e.g. LHR)"), inp("to", "To (e.g. LIS)")]),
+      el("div", { class: "frow" }, [inp("date", "Date", "date"), inp("time", "Time (e.g. 07:40)")]),
+      el("div", { class: "frow" }, [inp("airline", "Airline"), inp("no", "Flight no."), inp("ref", "Booking ref")])
+    ]);
+    row.appendChild(el("button", { class: "mini", type: "button", text: "Remove flight", style: "align-self:flex-start", onclick: function () { row.remove(); } }));
+    return row;
+  }
+  function openTripForm(id) {
+    var t = id ? byId(trips, id) : null;
+    mode = "tripform"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head(t ? "Edit trip" : "Add a trip"));
+    var whoSel = opts(el("select", { id: "tWho" }), [["Shared", "Both of us"]].concat(settings.people.map(function (p) { return [p, p]; })));
+    var fl = el("div", { class: "page", style: "gap:10px", id: "tFlights" });
+    (t && t.flights && t.flights.length ? t.flights : t ? [] : [{}, {}]).forEach(function (f) { fl.appendChild(flightRow(f)); });
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveTrip(t); } }, [
+      el("label", { for: "tName" }, ["Trip name", el("input", { id: "tName", required: "required", autocomplete: "off", placeholder: "e.g. Lisbon long weekend" })]),
+      el("div", { class: "frow" }, [el("label", { for: "tDest" }, ["Destination", el("input", { id: "tDest", autocomplete: "off" })]), el("label", { for: "tWho" }, ["Who's going", whoSel])]),
+      el("div", { class: "frow" }, [el("label", { for: "tStart" }, ["Leave", el("input", { id: "tStart", type: "date", required: "required" })]), el("label", { for: "tEnd" }, ["Back", el("input", { id: "tEnd", type: "date" })])]),
+      el("h3", { text: "Flights" }), fl,
+      el("button", { class: "btn", type: "button", text: "Add a flight", onclick: function () { fl.appendChild(flightRow()); } }),
+      el("label", { for: "tStay" }, ["Where we're staying (optional)", el("input", { id: "tStay", autocomplete: "off" })]),
+      el("label", { for: "tNotes" }, ["Notes (optional)", el("textarea", { id: "tNotes" })]),
+      t ? null : el("p", { class: "note", text: "A prep checklist (passports, insurance, check-in and more) is added for you. Edit it on the trip." }),
+      el("div", { class: "err", id: "tErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "tSave", text: t ? "Save trip" : "Add trip" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (t) openTrip(t.id); else closeSheet(); } })])
+    ]));
+    var v = t || {};
+    $("tName").value = v.name || ""; $("tDest").value = v.destination || ""; whoSel.value = who(v.travellers);
+    $("tStart").value = v.start || ""; $("tEnd").value = v.end || ""; $("tStay").value = v.stay || ""; $("tNotes").value = v.notes || "";
+    s.scrollTop = 0;
+  }
+  function saveTrip(t) {
+    var err = $("tErr"); err.textContent = "";
+    var name = $("tName").value.trim(), start = $("tStart").value, end = $("tEnd").value;
+    if (!name || !start) { err.textContent = "Add a name and the date you leave."; return; }
+    if (end && end < start) { err.textContent = "The return date is before the leaving date."; return; }
+    var flights = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#tFlights .fl-row"), function (r) {
+      var f = {}; Array.prototype.forEach.call(r.querySelectorAll("input"), function (n) { f[n.getAttribute("data-k")] = n.value.trim(); });
+      if (f.from || f.to || f.no || f.ref) { if (f.from) f.from = f.from.toUpperCase(); if (f.to) f.to = f.to.toUpperCase(); if (f.ref) f.ref = f.ref.toUpperCase(); flights.push(f); }
+    });
+    var body = { name: name, destination: $("tDest").value.trim(), travellers: $("tWho").value, start: start, end: end, flights: flights, stay: $("tStay").value.trim(), notes: $("tNotes").value.trim(), updatedAt: now() };
+    $("tSave").disabled = true;
+    var p;
+    if (t) p = db.doc("hh_trips/" + t.id).update(body).then(function () { toast("Trip saved"); openTrip(t.id); });
+    else {
+      body.checklist = PREP.map(function (x) { return { text: x, done: false }; }); body.createdAt = now(); body.addedBy = me;
+      var nid = db.collection("hh_trips").doc().id;
+      p = db.doc("hh_trips/" + nid).set(body).then(function () { toast("Trip added"); openTrip(nid); });
+    }
+    p.catch(function (e) { var b = $("tSave"); if (b) b.disabled = false; writeFailed(e); });
+  }
+
+  // ---------- Settings ----------
+  var PALETTES = [["classic", "Classic", "#f1f3f8", "#3355d1"], ["ocean", "Ocean", "#eef4fa", "#1d6fb8"], ["forest", "Forest", "#eef2ec", "#2f7d4f"], ["lavender", "Lavender", "#f3f0fa", "#7c4dcc"], ["sunset", "Sunset", "#fdf1ea", "#d9503a"], ["rose", "Rose", "#f1f2f6", "#e0245e"], ["midnight", "Midnight", "#0b1020", "#f2b632"], ["mono", "Mono", "#f3f3f3", "#111111"]];
+  function pal() { return document.documentElement.getAttribute("data-palette") || "classic"; }
+  function setPal(k) {
+    if (k === "classic") document.documentElement.removeAttribute("data-palette"); else document.documentElement.setAttribute("data-palette", k);
+    try { localStorage.setItem("hh-palette", k); } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll(".pal"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-k") === k)); });
+  }
+  $("settingsBtn").addEventListener("click", function () {
+    mode = "settings"; openSheet(); var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Settings"));
+    var cur = opts(el("select", { id: "sCur" }), [["GBP", "Pounds (£)"], ["EUR", "Euros (€)"], ["USD", "US dollars ($)"]], settings.currency || "GBP");
+    var grid = el("div", { class: "pal-grid", role: "group", "aria-label": "Theme" });
+    PALETTES.forEach(function (o) {
+      grid.appendChild(el("button", { type: "button", class: "pal", "data-k": o[0], "aria-pressed": String(pal() === o[0]), style: "background:" + o[2] + ";color:" + (o[0] === "midnight" ? "#e9ecf5" : "#15161d"), onclick: function () { setPal(o[0]); } }, [el("i", { style: "background:" + o[3] }), o[1]]));
+    });
+    s.appendChild(el("form", { class: "page", style: "gap:16px", onsubmit: function (e) { e.preventDefault(); saveSettings(); } }, [
+      el("div", { class: "box" }, [
+        el("h3", { text: "People" }),
+        el("div", { class: "frow" }, [el("label", { for: "sP1" }, ["First person", el("input", { id: "sP1", autocomplete: "off" })]), el("label", { for: "sP2" }, ["Second person", el("input", { id: "sP2", autocomplete: "off" })])]),
+        el("div", { class: "frow" }, [el("label", { for: "sCur" }, ["Currency", cur]), el("label", { for: "sRem" }, ["Default reminder (days before)", el("input", { id: "sRem", type: "number", min: "0", max: "400", inputmode: "numeric" })])])
+      ]),
+      el("div", { class: "box" }, [el("h3", { text: "Theme" }), grid, el("p", { class: "note", text: "On this device only, so you can each pick your own." })]),
+      el("div", { class: "box" }, [
+        el("h3", { text: "Backup" }),
+        el("p", { class: "note", text: "Copies everything as text you can paste into a note or file for safekeeping." }),
+        el("button", { class: "btn", type: "button", text: "Copy all data", onclick: function () {
+          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips }, null, 2);
+          try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items and " + trips.length + " trips"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
+        } }),
+        el("label", { for: "sImport" }, ["Bring in a backup", el("textarea", { id: "sImport", placeholder: "Paste the text from Copy all data here", style: "min-height:90px" })]),
+        el("div", { class: "err", id: "sImpErr", role: "alert" }),
+        el("button", { class: "btn", type: "button", id: "sImpBtn", text: "Add from backup", onclick: importBackup })
+      ]),
+      el("div", { class: "err", id: "sErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", text: "Save settings" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: closeSheet })])
+    ]));
+    $("sP1").value = settings.people[0] || ""; $("sP2").value = settings.people[1] || ""; $("sRem").value = settings.remindDays || 30;
+  });
+  function importBackup() {
+    var err = $("sImpErr"), btn = $("sImpBtn"); err.textContent = "";
+    var data; try { data = JSON.parse($("sImport").value); } catch (e) { err.textContent = "That isn't a backup. Paste the whole text from Copy all data."; return; }
+    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [];
+    if (!its.length && !trs.length) { err.textContent = "That backup has no items or trips in it."; return; }
+    function clean(o) { var b = {}; Object.keys(o || {}).forEach(function (k) { if (k !== "id") b[k] = o[k]; }); return b; }
+    function okId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null; }
+    btn.disabled = true; btn.textContent = "Adding\u2026";
+    var chain = Promise.resolve();
+    its.forEach(function (o) { var id = okId(o.id) || db.collection("hh_items").doc().id; chain = chain.then(function () { return db.doc("hh_items/" + id).set(clean(o)); }); });
+    trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
+    chain.then(function () { toast("Added " + its.length + " items and " + trs.length + " trips"); closeSheet(); },
+      function (e) { btn.disabled = false; btn.textContent = "Add from backup"; writeFailed(e); });
+  }
+  function saveSettings() {
+    var a = $("sP1").value.trim(), b = $("sP2").value.trim(), err = $("sErr");
+    if (!a || !b || a === b || a === "Shared" || b === "Shared") { err.textContent = "Use two different names (not \"Shared\")."; return; }
+    var old = settings.people.slice();
+    var r = parseInt($("sRem").value, 10);
+    db.doc("hh_settings/main").set({ people: [a, b], currency: $("sCur").value, remindDays: isFinite(r) ? r : 30 }).then(function () {
+      var ren = [[old[0], a], [old[1], b]].filter(function (x) { return x[0] !== x[1]; });
+      var chain = Promise.resolve();
+      items.forEach(function (i) { ren.forEach(function (x) { if (i.owner === x[0]) chain = chain.then(function () { return db.doc("hh_items/" + i.id).update({ owner: x[1] }); }); }); });
+      trips.forEach(function (t) { ren.forEach(function (x) { if (t.travellers === x[0]) chain = chain.then(function () { return db.doc("hh_trips/" + t.id).update({ travellers: x[1] }); }); }); });
+      if (whoFilter !== "all" && whoFilter !== "Shared") whoFilter = "all";
+      return chain.then(function () { toast("Settings saved"); closeSheet(); });
+    }).catch(writeFailed);
+  }
+
+  // ---------- Data ----------
+  function makeDemoDb() {
+    var KEY = "household-hub-demo-v2", data = {};
+    try { data = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { data = {}; }
+    var ls = [];
+    function clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function persist() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} setTimeout(function () { ls.forEach(function (l) { l(); }); }, 0); }
+    function snap(path) { var v = data[path]; return { id: path.split("/").pop(), exists: !!v, data: function () { return v ? clone(v) : undefined; } }; }
+    function listen(fn) { ls.push(fn); setTimeout(fn, 0); return function () { ls = ls.filter(function (l) { return l !== fn; }); }; }
+    function doc(path) {
+      return { id: path.split("/").pop(),
+        set: function (b) { data[path] = clone(b); persist(); return Promise.resolve(); },
+        update: function (b) { if (!data[path]) return Promise.reject({ code: "not-found" }); Object.assign(data[path], clone(b)); persist(); return Promise.resolve(); },
+        delete: function () { delete data[path]; persist(); return Promise.resolve(); },
+        onSnapshot: function (next) { return listen(function () { next(snap(path)); }); } };
+    }
+    function coll(name) {
+      return { doc: function (id) { return doc(name + "/" + (id || uid() + uid())); },
+        onSnapshot: function (next) { return listen(function () { var docs = Object.keys(data).filter(function (k) { var p = k.split("/"); return p.length === 2 && p[0] === name; }).map(snap); next({ docs: docs, metadata: { fromCache: false } }); }); } };
+    }
+    return { doc: doc, collection: coll, isEmpty: function () { return !Object.keys(data).length; } };
+  }
+  function seedDemo(d) {
+    function inD(n) { var t = new Date(); t.setDate(t.getDate() + n); return ymd(t); }
+    function ago(n) { var t = new Date(); t.setDate(t.getDate() - n); return t.toISOString(); }
+    var y = new Date().getFullYear(), jan = ymd(new Date(new Date() > new Date(y, 0, 31) ? y + 1 : y, 0, 31));
+    d.doc("hh_settings/main").set({ people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 });
+    var base = { createdAt: ago(30), addedBy: "Rex", updatedAt: now(), docWhere: "", ref: "", notes: "", provider: "", contractEnd: "", remindDays: null, owner: "Shared" };
+    var list = [
+      { name: "Car insurance", category: "Insurance", provider: "Direct Line", amountP: 54000, freq: "yearly", due: inD(21), pay: "dd", remindDays: 28, docWhere: "1Password › Household › Car", notes: "Auto-renews. Get comparison quotes first." },
+      { name: "Home insurance", category: "Insurance", provider: "Aviva", amountP: 31200, freq: "yearly", due: inD(95), pay: "dd", docWhere: "1Password › Household › Home" },
+      { name: "Broadband", category: "Broadband", provider: "BT", amountP: 3599, freq: "monthly", due: inD(9), pay: "dd", contractEnd: inD(48), remindDays: 45, notes: "Price jumps when the contract ends. Call to re-contract." },
+      { name: "Rex's mobile", category: "Mobile", provider: "Giffgaff", amountP: 1200, freq: "monthly", due: inD(4), pay: "card", owner: "Rex" },
+      { name: "Emily's mobile", category: "Mobile", provider: "Vodafone", amountP: 2850, freq: "monthly", due: inD(19), pay: "dd", contractEnd: inD(260), owner: "Emily" },
+      { name: "TV licence", category: "TV licence", provider: "TV Licensing", amountP: 17450, freq: "yearly", due: inD(60), pay: "dd" },
+      { name: "MOT", category: "Car", provider: "Kwik Fit", amountP: 5485, freq: "yearly", due: inD(12), pay: "card" },
+      { name: "Electricity & gas", category: "Energy", provider: "Octopus Energy", amountP: 14800, freq: "monthly", due: inD(6), pay: "dd" },
+      { name: "Water", category: "Water", provider: "Thames Water", amountP: 4200, freq: "monthly", due: inD(17), pay: "dd" },
+      { name: "Council tax", category: "Council tax", provider: "Local council", amountP: 18600, freq: "monthly", due: inD(2), pay: "dd", notes: "10 monthly payments, April to January" },
+      { name: "Self Assessment payment", category: "Tax", provider: "HMRC", amountP: 185000, freq: "oneoff", due: jan, pay: "transfer", owner: "Rex", remindDays: 45, notes: "Balancing payment plus first payment on account" },
+      { name: "Netflix", category: "Subscriptions", provider: "Netflix", amountP: 1099, freq: "monthly", due: inD(23), pay: "card" },
+      { name: "Rex's passport", category: "Identity", provider: "HM Passport Office", amountP: 0, freq: "oneoff", due: inD(150), pay: "na", owner: "Rex", remindDays: 180, docWhere: "1Password › Identity" },
+      { name: "Emily's passport", category: "Identity", provider: "HM Passport Office", amountP: 0, freq: "oneoff", due: inD(1400), pay: "na", owner: "Emily", remindDays: 180, docWhere: "1Password › Identity" }
+    ];
+    list.forEach(function (x, ix) { d.doc("hh_items/demo" + ix).set(Object.assign({}, base, x)); });
+    d.doc("hh_trips/demoT1").set({ name: "Lisbon long weekend", destination: "Lisbon, Portugal", travellers: "Shared", start: inD(40), end: inD(44), stay: "Apartment in Alfama",
+      flights: [{ from: "LHR", to: "LIS", date: inD(40), time: "07:40", airline: "TAP", no: "TP1351", ref: "K7QX2P" }, { from: "LIS", to: "LHR", date: inD(44), time: "19:05", airline: "TAP", no: "TP1366", ref: "K7QX2P" }],
+      checklist: PREP.map(function (t, i) { return { text: t, done: i === 1 || i === 4 }; }), notes: "", createdAt: ago(10), addedBy: "Emily", updatedAt: now() });
+  }
+
+  var unsubs = [];
+  function startData(d) {
+    db = d;
+    var timer = setTimeout(function () { setStatus(loaded ? "Can't reach your saved data right now. What you see may be out of date." : "Can't reach your saved data yet. Check your connection; the app keeps trying."); }, 10000);
+    function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
+    unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
+    unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
+    unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
+    function failed(e) { clearTimeout(timer); loaded = true; if (e && e.code === "permission-denied") showNotAllowed(); else setStatus("Couldn't load your data. Reload the page to try again."); render(); }
+  }
+  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; loaded = false; }
+  function showApp(on) { $("app").hidden = !on; $("signIn").hidden = on; }
+  var auth = null;
+  function showNotAllowed() {
+    var em = auth && auth.currentUser ? auth.currentUser.email : "This account";
+    stopData(); closeSheet(); showApp(false); $("signInBtn").hidden = true;
+    $("signInErr").textContent = em + " isn't on this hub's list. Sign out and use the Google account that was added.";
+    render();
+  }
+
+  // Entries saved on this device by the earlier one-device version. The untouched example items are left out.
+  var LOCAL_KEY = "household-hub-demo-v2", offered = false;
+  function localLeftovers() {
+    var data = null; try { data = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); } catch (e) { data = null; }
+    if (!data || typeof data !== "object") return null;
+    var keys = Object.keys(data), seedT = null;
+    keys.forEach(function (k) { if (/^hh_(items|trips)\/demo/.test(k)) { var t = Date.parse(data[k] && data[k].updatedAt); if (isFinite(t) && (seedT === null || t < seedT)) seedT = t; } });
+    var keep = keys.filter(function (k) {
+      if (!/^hh_(items|trips)\/[A-Za-z0-9]+$/.test(k) || !data[k] || typeof data[k] !== "object") return false;
+      if (!/\/demo/.test(k)) return true;
+      var t = Date.parse(data[k].updatedAt); return isFinite(t) && seedT !== null && t > seedT + 60000;
+    });
+    return keep.length ? { data: data, keys: keep } : null;
+  }
+  function maybeOfferImport() {
+    if (offered || readOnly || items.length) return;
+    offered = true;
+    var lo = localLeftovers(); if (!lo) return;
+    var box = $("importBox"), n = lo.keys.length; box.textContent = ""; box.hidden = false;
+    var btn = el("button", { class: "btn primary", type: "button", text: "Move them into the shared hub" });
+    btn.addEventListener("click", function () {
+      btn.disabled = true; btn.textContent = "Moving…";
+      var chain = Promise.resolve();
+      lo.keys.forEach(function (k) { chain = chain.then(function () { return db.doc(k).set(lo.data[k]); }); });
+      chain.then(function () { try { localStorage.removeItem(LOCAL_KEY); } catch (e) {} box.hidden = true; toast("Moved " + n + (n === 1 ? " entry" : " entries") + " into the shared hub"); },
+        function (e) { btn.disabled = false; btn.textContent = "Try again"; writeFailed(e); });
+    });
+    box.appendChild(el("div", { class: "alert-top" }, [
+      el("div", { class: "alert-title" }, [n + (n === 1 ? " entry" : " entries") + " saved on this device earlier", el("div", { class: "alert-sub", text: "These were added before the hub was shared. Move them in so you both see them. The example items are left out." })]),
+      el("button", { class: "x", type: "button", "aria-label": "Hide", text: "✕", onclick: function () { box.hidden = true; } })
+    ]));
+    box.appendChild(el("div", { class: "actions" }, [btn]));
+  }
+
+  render();
+  showApp(false);
+  if (!(window.firebase && firebase.apps && firebase.apps.length)) {
+    $("signInBtn").hidden = true;
+    $("signInErr").textContent = "Couldn't start the app. Check your connection and reload the page.";
+  } else {
+    auth = firebase.auth();
+    var fs = firebase.firestore();
+    try { fs.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
+    $("signInBtn").addEventListener("click", function () {
+      $("signInErr").textContent = "";
+      var pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: "select_account" });
+      auth.signInWithPopup(pr).catch(function (e) {
+        if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) return auth.signInWithRedirect(pr);
+        if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
+        $("signInErr").textContent = "Sign-in didn't work (" + (e && e.code ? e.code : "unknown error") + "). Try again.";
+      });
+    });
+    auth.onAuthStateChanged(function (u) {
+      stopData(); readOnly = false; setStatus(""); closeSheet(); $("signInBtn").hidden = false; $("signInErr").textContent = "";
+      $("who").textContent = "";
+      if (!u) { showApp(false); render(); return; }
+      me = (u.displayName || u.email || "").split(" ")[0];
+      $("who").appendChild(el("button", { class: "mini", type: "button", text: "Sign out", onclick: function () { auth.signOut(); } }));
+      showApp(true); startData(fs);
+    });
+  }
+})();
+</script>
+</body>
+</html>
