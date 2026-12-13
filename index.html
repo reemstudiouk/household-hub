@@ -652,6 +652,7 @@ textarea { resize: vertical; min-height: 64px; }
       el("label", { for: "fNotes" }, ["Notes (optional)", el("textarea", { id: "fNotes", placeholder: "e.g. call retentions before renewing for a better deal" })]),
       el("div", { class: "hint", id: "fNotesHint" }),
       el("p", { class: "note", text: "Keep passwords, card numbers, bank details and ID scans in your password manager. Note here where they are instead." }),
+      el("label", { class: "check", for: "fSensOk", id: "fSensWrap", hidden: "" }, [el("input", { type: "checkbox", id: "fSensOk" }), "It's only a reference number, not a card, bank or ID number. Save it anyway."]),
       el("div", { class: "err", id: "fErr", role: "alert" }),
       el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "fSave", text: i ? "Save changes" : "Add" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (i) openItem(i.id); else closeSheet(); } })])
     ]);
@@ -664,7 +665,8 @@ textarea { resize: vertical; min-height: 64px; }
     $("fDoc").value = v.docWhere || ""; $("fRef").value = v.ref || ""; $("fNotes").value = v.notes || "";
     function sync() { $("fRollNote").hidden = $("fFreq").value === "oneoff"; }
     $("fFreq").addEventListener("change", sync); sync();
-    [["fRef", "fRefHint"], ["fNotes", "fNotesHint"]].forEach(function (p) { function chk() { $(p[1]).textContent = looksSensitive($(p[0]).value) ? SENS_MSG : ""; } $(p[0]).addEventListener("input", chk); chk(); });
+    function sensChk() { var any = false; [["fRef", "fRefHint"], ["fNotes", "fNotesHint"]].forEach(function (p) { var hit = looksSensitive($(p[0]).value); if (hit) any = true; $(p[1]).textContent = hit ? SENS_MSG : ""; }); $("fSensWrap").hidden = !any; if (!any) $("fSensOk").checked = false; }
+    ["fRef", "fNotes"].forEach(function (f) { $(f).addEventListener("input", sensChk); }); sensChk(); $("fSensOk").addEventListener("change", function () { $("fErr").textContent = ""; });
     s.scrollTop = 0; if (!i) setTimeout(function () { try { $("fName").focus(); } catch (e) {} }, 50);
   }
   function saveItem(i) {
@@ -673,7 +675,7 @@ textarea { resize: vertical; min-height: 64px; }
     if (!name) { err.textContent = "Give it a name."; return; }
     var amt = $("fAmt").value.trim() ? toPence($("fAmt").value) : 0;
     if (!isFinite(amt) || amt < 0) { err.textContent = "Enter the cost as a number, like 35.99, or leave it blank."; return; }
-    if (looksSensitive($("fRef").value) || looksSensitive($("fNotes").value)) { err.textContent = SENS_MSG + " Remove it to save."; return; }
+    if (looksSensitive($("fRef").value) || looksSensitive($("fNotes").value)) { if (!$("fSensOk").checked) { err.textContent = SENS_MSG + " Remove it, or tick the box above to save anyway."; return; } }
     var rem = parseInt($("fRem").value, 10);
     var body = {
       name: name, category: $("fCat").value, provider: $("fProv").value.trim(), amountP: amt, freq: $("fFreq").value,
