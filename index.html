@@ -140,6 +140,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .row.urgent .tile { background: var(--gold); color: var(--gold-ink); } .row.urgent .tile small { color: inherit; opacity: .8; }
 .row.soon .tile { background: var(--sky); }
 .cat { display: inline-flex; align-items: center; gap: 5px; } .cat i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.ci { font-size: 1em; line-height: 1; font-style: normal; }
+.cost .ci { margin-right: 6px; }
 .grp { font-size: .92rem; font-weight: 600; color: var(--muted); margin: 6px 2px 0; }
 .row.done { opacity: .6; }
 .badge { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .95rem; letter-spacing: -.02em; }
@@ -151,7 +153,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dl { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .76rem; font-weight: 700; white-space: nowrap; background: var(--field); color: var(--muted); }
 .dl.warn { background: var(--warn-bg); color: var(--warn); } .dl.bad { background: var(--bad-bg); color: var(--bad); } .dl.ok { background: var(--ok-bg); color: var(--ok); }
 .costs { background: var(--surface); border-radius: 18px; padding: 16px; box-shadow: 0 0 0 1px var(--line), var(--shadow); display: flex; flex-direction: column; gap: 10px; }
-.cost { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .9rem; }
+.cost { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .9rem; }
 .cost .bar { height: 10px; border-radius: 99px; background: var(--field); overflow: hidden; }
 .cost .bar i { display: block; height: 100%; border-radius: 99px; }
 .cost-total { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; font-weight: 600; }
@@ -245,6 +247,16 @@ details.donebox .rows { margin-top: 10px; }
 .hero-card .hc-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .hero-card .hc-amt { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
 .hero-card .hc-sub { opacity: .85; font-size: .88rem; }
+.hero-card .hc-ico { font-size: 2rem; line-height: 1; }
+.hero-card .hc-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.links { display: flex; flex-direction: column; gap: 8px; }
+.link { display: flex; align-items: center; gap: 12px; justify-content: space-between; text-decoration: none; color: var(--accent); background: var(--field); border-radius: 14px; padding: 11px 14px; min-height: 48px; }
+.link .lt { display: flex; flex-direction: column; min-width: 0; }
+.link b { font-weight: 600; } .link small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets .mini { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); min-height: 34px; }
+.lrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lrow input { flex: 1 1 140px; } .lrow input.u { flex: 2 1 200px; }
 .hero-card .hc-due { background: rgba(255,255,255,.2); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: .86rem; align-self: flex-start; }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; margin: 0; }
 .kv dt { color: var(--muted); font-size: .88rem; }
@@ -309,13 +321,21 @@ textarea { resize: vertical; min-height: 64px; }
 
   // ---------- Reference data ----------
   var CATS = [
-    ["Insurance", "#2f62c9"], ["Energy", "#d47b0f"], ["Water", "#1389a8"], ["Council tax", "#6b55cf"], ["Broadband", "#0f8574"],
-    ["Mobile", "#cf2f6a"], ["Tax", "#b33d2c"], ["Car", "#4a5568"], ["Identity", "#86622d"], ["Home", "#2d8040"],
-    ["Subscriptions", "#9532ad"], ["TV licence", "#38609c"], ["Other", "#6b6e7b"]
+    ["Insurance", "#2f62c9", "\u{1F6E1}\uFE0F"], ["Energy", "#d47b0f", "\u26A1"], ["Water", "#1389a8", "\u{1F4A7}"], ["Council tax", "#6b55cf", "\u{1F3DB}\uFE0F"], ["Broadband", "#0f8574", "\u{1F4F6}"],
+    ["Mobile", "#cf2f6a", "\u{1F4F1}"], ["Tax", "#b33d2c", "\u{1F9FE}"], ["Car", "#4a5568", "\u{1F697}"], ["Identity", "#86622d", "\u{1FAAA}"], ["Home", "#2d8040", "\u{1F3E0}"],
+    ["Maintenance", "#b4521f", "\u{1F527}"], ["Subscriptions", "#9532ad", "\u{1F501}"], ["TV licence", "#38609c", "\u{1F4FA}"], ["Other", "#6b6e7b", "\u{1F4CC}"]
   ];
-  function catColor(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i][1]; return "#6b6e7b"; }
-  var FREQ = [["monthly", "Monthly"], ["quarterly", "Every 3 months"], ["yearly", "Yearly"], ["2y", "Every 2 years"], ["oneoff", "One-off / no repeat"]];
-  var FREQ_SHORT = { monthly: "/ month", quarterly: "/ quarter", yearly: "/ year", "2y": "/ 2 years", oneoff: "" };
+  function catRow(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i]; return CATS[CATS.length - 1]; }
+  function catColor(c) { return catRow(c)[1]; }
+  function catIcon(c) { return catRow(c)[2]; }
+  var FREQ = [["monthly", "Monthly"], ["quarterly", "Every 3 months"], ["6m", "Every 6 months"], ["yearly", "Yearly"], ["2y", "Every 2 years"], ["5y", "Every 5 years"], ["oneoff", "One-off / no repeat"]];
+  var FREQ_SHORT = { monthly: "/ month", quarterly: "/ quarter", "6m": "/ 6 months", yearly: "/ year", "2y": "/ 2 years", "5y": "/ 5 years", oneoff: "" };
+  // Ready-to-pick servicing jobs. Picking one fills in the name and how often it's done.
+  var MAINT_PRESETS = [
+    ["Gas boiler service", "yearly"], ["Gas safety check", "yearly"], ["Chimney sweep", "yearly"], ["Smoke & CO alarm test", "monthly"],
+    ["Electrical safety check (EICR)", "5y"], ["Gutter clearing", "yearly"], ["Car service", "yearly"], ["Window cleaning", "quarterly"],
+    ["Aircon / heat pump service", "yearly"], ["Septic tank emptying", "yearly"]
+  ];
   var PAY = [["dd", "Direct debit"], ["card", "Card (auto-pay)"], ["transfer", "Bank transfer"], ["manual", "Pay manually"], ["na", "Not applicable"]];
   function labelOf(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
 
@@ -332,28 +352,35 @@ textarea { resize: vertical; min-height: 64px; }
   function daysUntil(s) { if (!s) return null; var n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((parse(s) - n) / 864e5); }
   function fmt(s, withYear) { if (!s) return ""; return parse(s).toLocaleDateString("en-GB", withYear === false ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }); }
   function addMonths(s, m) { var d = parse(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + m); var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return ymd(d); }
-  var STEP = { monthly: 1, quarterly: 3, yearly: 12, "2y": 24 };
+  var STEP = { monthly: 1, quarterly: 3, "6m": 6, yearly: 12, "2y": 24, "5y": 60 };
+  function isMaint(i) { return i.category === "Maintenance"; }
   // The next upcoming date: a repeating date that has passed rolls forward on its own, so nothing needs marking as paid.
+  // Servicing jobs are different: the next one is worked out from when it was last done, and stays overdue until it's done again.
   function effDue(i) {
+    if (isMaint(i)) return i.lastDone && STEP[i.freq] ? addMonths(i.lastDone, STEP[i.freq]) : (i.due || "");
     if (!i.due) return "";
     var m = STEP[i.freq], s = i.due, t = today(), n = 0;
     if (!m) return s;
     while (s < t && n++ < 600) s = addMonths(i.due, m * n);
     return s;
   }
-  function monthly(i) { if (!i.amountP) return 0; return { monthly: i.amountP, quarterly: i.amountP / 3, yearly: i.amountP / 12, "2y": i.amountP / 24 }[i.freq] || 0; }
+  function monthly(i) { if (!i.amountP || !STEP[i.freq]) return 0; return i.amountP / STEP[i.freq]; }
   function initials(n) { var w = String(n || "?").replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean); if (!w.length) return "?"; return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function now() { return new Date().toISOString(); }
   function who(h) { return h || "Shared"; }
   function remindOf(i) { return i.remindDays != null && i.remindDays !== "" ? Number(i.remindDays) : (i.category === "Identity" ? 180 : settings.remindDays || 30); }
-  function dateWord(i) { return i.category === "Identity" ? "Expires" : i.freq === "monthly" || i.freq === "quarterly" ? "Next payment" : "Renews"; }
+  function dateWord(i) { return i.category === "Identity" ? "Expires" : isMaint(i) ? "Next due" : i.freq === "monthly" || i.freq === "quarterly" ? "Next payment" : "Renews"; }
 
   // bad = date passed (one-off) or within 7 days; warn = inside the item's reminder window; ok = later.
   function urgencyOf(d, rd) { if (d === null) return ""; if (d <= 7) return "bad"; if (d <= rd) return "warn"; return "ok"; }
   function urgency(i) { return urgencyOf(daysUntil(effDue(i)), remindOf(i)); }
-  function dlText(d) { return d === null ? "" : d < 0 ? "Date passed" : d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 60 ? d + "d left" : d < 365 ? Math.round(d / 30.4) + " months" : (d / 365).toFixed(d < 730 ? 1 : 0) + " years"; }
-  function dlBadge(d, u) { if (d === null) return null; return el("span", { class: "dl " + (u === "ok" ? "" : u), text: dlText(d) }); }
+  function dlText(d, maint) { return d === null ? "" : d < 0 ? (maint ? "Overdue" : "Date passed") : d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 60 ? d + "d left" : d < 365 ? Math.round(d / 30.4) + " months" : (d / 365).toFixed(d < 730 ? 1 : 0) + " years"; }
+  function dlBadge(d, u, maint) { if (d === null) return null; return el("span", { class: "dl " + (u === "ok" ? "" : u), text: dlText(d, maint) }); }
+  function catTag(c) { return el("span", { class: "cat" }, [el("span", { class: "ci", "aria-hidden": "true", text: catIcon(c) }), el("span", { text: c || "Other" })]); }
+  // Links are stored as [{label, url}]; only http(s) addresses are shown as links.
+  function safeUrl(u) { u = String(u || "").trim(); if (!u) return ""; if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u; try { var x = new URL(u); return x.protocol === "http:" || x.protocol === "https:" ? x.href : ""; } catch (e) { return ""; } }
+  function linkLabel(l) { if (l.label) return l.label; try { return new URL(l.url).hostname.replace(/^www\./, ""); } catch (e) { return l.url; } }
   function looksSensitive(s) { return /\d[\d\s-]{10,}\d/.test(String(s || "")); }
   var SENS_MSG = "That looks like an account or card number. Keep those in your password manager, not here.";
 
@@ -376,8 +403,7 @@ textarea { resize: vertical; min-height: 64px; }
     var date = ev && ev.contract ? i.contractEnd : effDue(i);
     var d = daysUntil(date), u = ev && ev.contract ? urgencyOf(d, Math.max(remindOf(i), 30)) : urgency(i);
     var when = !date ? "No date" : ev && ev.contract ? "Contract ends " + fmt(date) : dateWord(i) + " " + fmt(date);
-    var dot = el("i"); dot.style.background = catColor(i.category);
-    var meta = [el("span", { class: "cat" }, [dot, el("span", { text: i.category || "Other" })])];
+    var meta = [catTag(i.category)];
     if (i.provider) meta.push(el("span", { text: "· " + i.provider }));
     if (i.pay && i.pay !== "na") meta.push(el("span", { text: "· " + labelOf(PAY, i.pay) }));
     meta.push(el("span", { text: "· " + who(i.owner) }));
@@ -386,7 +412,7 @@ textarea { resize: vertical; min-height: 64px; }
       "aria-label": i.name + ", " + when + (amt ? ", " + amt : ""), onclick: function () { openItem(i.id); } }, [
       tile(date),
       el("span", { class: "rmain" }, [el("span", { class: "rname", text: (i.name || "Untitled") + (ev && ev.contract ? " contract ends" : "") }), el("span", { class: "rmeta" }, meta)]),
-      el("span", { class: "rright" }, [amt ? el("span", { class: "ramt num", text: amt }) : null, dlBadge(d, u)])
+      el("span", { class: "rright" }, [amt ? el("span", { class: "ramt num", text: amt }) : null, dlBadge(d, u, isMaint(i) && !(ev && ev.contract))])
     ]);
   }
   function tile(date) {
@@ -421,15 +447,18 @@ textarea { resize: vertical; min-height: 64px; }
     var in30 = ev.filter(function (e) { var d = daysUntil(e.date); return !e.contract && d >= 0 && d <= 30 && e.i.amountP; });
     var due30 = in30.reduce(function (s, e) { return s + e.i.amountP; }, 0);
     var week = ev.filter(function (e) { var d = daysUntil(e.date); return d <= 7; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    var month = ev.filter(function (e) { var d = daysUntil(e.date); return d >= 0 && d <= 30; });
+    // Overdue servicing jobs count as due now; other past dates (an old one-off) don't.
+    function overdue(e) { return !e.contract && isMaint(e.i) && daysUntil(e.date) < 0; }
+    var overN = ev.filter(overdue).length;
+    var month = ev.filter(function (e) { var d = daysUntil(e.date); return (d >= 0 && d <= 30) || overdue(e); });
     var monthlyTotal = items.reduce(function (s, i) { return s + monthly(i); }, 0);
-    var weekN = ev.filter(function (e) { var d = daysUntil(e.date); return d >= 0 && d <= 7; }).length;
+    var weekN = ev.filter(function (e) { var d = daysUntil(e.date); return (d >= 0 && d <= 7) || overdue(e); }).length;
     var sm = $("summary"); sm.textContent = "";
     if (loaded && db) {
       function go() { $("upcoming").scrollIntoView({ behavior: "smooth" }); }
       sm.appendChild(el("div", { class: "sum" }, [
-        el("button", { type: "button", class: "wk", onclick: go }, [el("b", { text: String(weekN) }), el("span", { text: "this week" })]),
-        el("button", { type: "button", onclick: go }, [el("b", { text: String(month.length) }), el("span", { text: "within a month" })])
+        el("button", { type: "button", class: "wk", onclick: go }, [el("b", { text: String(weekN) }), el("span", { text: (weekN === 1 ? "thing" : "things") + " due in the next 7 days" + (overN ? " (" + overN + " overdue)" : "") })]),
+        el("button", { type: "button", onclick: go }, [el("b", { text: String(month.length) }), el("span", { text: (month.length === 1 ? "thing" : "things") + " due in the next 30 days" })])
       ]));
       var byDay = {};
       ev.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
@@ -473,7 +502,7 @@ textarea { resize: vertical; min-height: 64px; }
     if (!cats.length) cb.appendChild(el("p", { class: "note", text: "Add items with a cost to see what the household spends each month." }));
     cats.forEach(function (c) {
       var bar = el("i"); bar.style.width = Math.max(3, byCat[c] / max * 100) + "%"; bar.style.background = catColor(c);
-      cb.appendChild(el("div", { class: "cost" }, [el("span", { text: c }), el("span", { class: "bar", "aria-hidden": "true" }, [bar]), el("span", { class: "num", text: money(Math.round(byCat[c])) + " / mo" })]));
+      cb.appendChild(el("div", { class: "cost" }, [el("span", {}, [el("span", { class: "ci", "aria-hidden": "true", text: catIcon(c) }), c]), el("span", { class: "bar", "aria-hidden": "true" }, [bar]), el("span", { class: "num", text: money(Math.round(byCat[c])) + " / mo" })]));
     });
     if (cats.length) cb.appendChild(el("div", { class: "cost-total" }, [el("span", { text: "About " + money(Math.round(monthlyTotal)) + " a month" }), el("span", { class: "num", text: money(Math.round(monthlyTotal * 12)) + " a year" })]));
     $("navDot").hidden = !week.length; $("navDot").textContent = week.length;
@@ -486,7 +515,7 @@ textarea { resize: vertical; min-height: 64px; }
     if (kindFilter !== "all" && used.indexOf(kindFilter) === -1) kindFilter = "all";
     ["all"].concat(used).forEach(function (o) {
       var n = o === "all" ? items.length : items.filter(function (i) { return i.category === o; }).length;
-      kc.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === o), text: (o === "all" ? "All" : o) + (loaded ? " " + n : ""), onclick: function () { kindFilter = o; render(); } }));
+      kc.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(kindFilter === o), text: (o === "all" ? "All" : catIcon(o) + " " + o) + (loaded ? " " + n : ""), onclick: function () { kindFilter = o; render(); } }));
     });
     var wc = $("whoChips"); wc.textContent = "";
     ["all"].concat(settings.people, ["Shared"]).forEach(function (o) {
@@ -575,6 +604,7 @@ textarea { resize: vertical; min-height: 64px; }
     s.appendChild(el("div", { class: "choose" }, [
       opt("Bill, renewal or contract", "Insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
+      opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
       opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); })
     ]));
   });
@@ -593,20 +623,33 @@ textarea { resize: vertical; min-height: 64px; }
   function renderItem() {
     var i = byId(items, openId), s = $("sheet"); if (!i) { closeSheet(); return; }
     s.textContent = "";
-    s.appendChild(head(i.name || "Untitled", (i.category || "Other") + (i.provider ? " · " + i.provider : "")));
+    s.appendChild(head(i.name || "Untitled", catIcon(i.category) + " " + (i.category || "Other") + (i.provider ? " · " + i.provider : "")));
+    var maint = isMaint(i);
     var hc = el("div", { class: "hero-card" });
     hc.style.background = "linear-gradient(140deg," + catColor(i.category) + ", color-mix(in srgb," + catColor(i.category) + " 65%, #000))";
     var due = effDue(i), d = daysUntil(due);
     hc.appendChild(el("div", { class: "hc-top" }, [
-      el("div", {}, [el("div", { class: "hc-amt num", text: i.amountP ? money(i.amountP) : "No cost" }), el("div", { class: "hc-sub", text: i.amountP ? labelOf(FREQ, i.freq) : "" })]),
-      el("span", { class: "hc-sub", text: who(i.owner) })
+      el("div", {}, maint ? [el("div", { class: "hc-amt", style: "font-size:1.5rem", text: i.lastDone ? "Last done " + fmt(i.lastDone) : "Not done yet" }), el("div", { class: "hc-sub", text: labelOf(FREQ, i.freq) + (i.amountP ? " · " + money(i.amountP) : "") })]
+        : [el("div", { class: "hc-amt num", text: i.amountP ? money(i.amountP) : "No cost" }), el("div", { class: "hc-sub", text: i.amountP ? labelOf(FREQ, i.freq) : "" })]),
+      el("span", { class: "hc-ico", "aria-hidden": "true", text: catIcon(i.category) })
     ]));
-    hc.appendChild(el("span", { class: "hc-due", text: due ? dateWord(i) + ": " + fmt(due) + " (" + dlText(d) + ")" : "No date set" }));
+    hc.appendChild(el("div", { class: "hc-foot" }, [el("span", { class: "hc-due", text: due ? dateWord(i) + ": " + fmt(due) + " (" + dlText(d, maint) + ")" : "No date set" }), el("span", { class: "hc-sub", text: who(i.owner) })]));
     s.appendChild(hc);
-    if (due && d < 0) s.appendChild(el("div", { class: "banner" }, [el("span", { text: "This date has passed. Edit it if there's a new one." })]));
+    if (due && d < 0) s.appendChild(el("div", { class: "banner" }, [el("span", { text: maint ? "This is overdue. Tap Mark as done once it's been done." : "This date has passed. Edit it if there's a new one." })]));
+    if (maint && !readOnly) s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", id: "doneBtn", text: "Mark as done today", onclick: function () { markDone(i); } })]));
+    var links = (i.links || []).filter(function (l) { return safeUrl(l.url); });
+    if (links.length) {
+      var lb = el("div", { class: "links" }, [el("h3", { text: "Links" })]);
+      links.forEach(function (l) {
+        var u = safeUrl(l.url);
+        lb.appendChild(el("a", { class: "link", href: u, target: "_blank", rel: "noopener noreferrer" }, [el("span", { class: "lt" }, [el("b", { text: linkLabel({ label: l.label, url: u }) }), el("small", { text: u.replace(/^https?:\/\//, "").replace(/\/$/, "") })]), el("span", { "aria-hidden": "true", text: "↗" })]));
+      });
+      s.appendChild(lb);
+    }
     var kv = el("dl", { class: "kv" });
     function kvr(k, v) { if (!v) return; kv.appendChild(el("dt", { text: k })); kv.appendChild(el("dd", {}, [el("span", { text: v })])); }
     kvr("Company", i.provider);
+    if (maint) kvr("Last done", i.lastDone ? fmt(i.lastDone) + " (" + ago(i.lastDone) + ")" : "Not recorded yet");
     kvr("Cost", i.amountP ? money(i.amountP) + " " + (FREQ_SHORT[i.freq] || "one-off") + (monthly(i) && i.freq !== "monthly" ? " (about " + money(Math.round(monthly(i))) + " a month)" : "") : "");
     kvr("Frequency", labelOf(FREQ, i.freq));
     kvr("Payment method", i.pay && i.pay !== "na" ? labelOf(PAY, i.pay) : "");
@@ -616,6 +659,12 @@ textarea { resize: vertical; min-height: 64px; }
     kvr("Reference", i.ref);
     kvr("Notes", i.notes);
     s.appendChild(kv);
+    var log = (i.doneLog || []).filter(Boolean);
+    if (maint && log.length > 1) {
+      var hl = el("ul", { class: "hist" });
+      log.slice(0, 10).forEach(function (x) { hl.appendChild(el("li", {}, [el("span", { text: fmt(x) }), el("span", { class: "when", text: ago(x) })])); });
+      s.appendChild(el("div", { class: "box" }, [el("h3", { text: "Done before" }), hl]));
+    }
     var cl = calLink(i);
     if (cl && d >= 0) s.appendChild(el("a", { class: "cal", href: cl, target: "_blank", rel: "noopener", text: "Add a reminder to Google Calendar ↗" }));
     if (!readOnly) {
@@ -625,29 +674,56 @@ textarea { resize: vertical; min-height: 64px; }
     }
   }
 
+  function ago(x) { var n = -daysUntil(x); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 60 ? n + " days ago" : n < 730 ? Math.round(n / 30.4) + " months ago" : (n / 365).toFixed(1) + " years ago"; }
+  function markDone(i) {
+    var t = today(), log = [t].concat((i.doneLog || []).filter(function (x) { return x && x !== t; })).slice(0, 30);
+    if (i.lastDone && log.indexOf(i.lastDone) === -1) log.splice(1, 0, i.lastDone);
+    var b = $("doneBtn"); if (b) b.disabled = true;
+    db.doc("hh_items/" + i.id).update({ lastDone: t, doneLog: log, updatedAt: now() }).then(function () { toast(STEP[i.freq] ? "Marked as done. Next due " + fmt(addMonths(t, STEP[i.freq])) : "Marked as done"); }, function (e) { if (b) b.disabled = false; writeFailed(e); });
+  }
+
   // ---------- Item form ----------
   function opts(sel, list, val) { list.forEach(function (o) { sel.appendChild(el("option", { value: o[0], text: o[1] })); }); if (val != null) sel.value = val; return sel; }
   function openForm(id, cat) {
     var i = id ? byId(items, id) : null;
     mode = "form"; if ($("scrim").hidden) openSheet();
     var s = $("sheet"); s.textContent = "";
-    var isId = (i ? i.category : cat) === "Identity";
-    s.appendChild(head(i ? "Edit details" : isId ? "Add an ID or document" : "Add a bill or renewal", i ? null : "Both of you will see it straight away."));
-    var catSel = opts(el("select", { id: "fCat" }), CATS.map(function (c) { return [c[0], c[0]]; }));
+    var isId = (i ? i.category : cat) === "Identity", isM = (i ? i.category : cat) === "Maintenance";
+    s.appendChild(head(i ? "Edit details" : isId ? "Add an ID or document" : isM ? "Add a servicing job" : "Add a bill or renewal", i ? null : "Both of you will see it straight away."));
+    var catSel = opts(el("select", { id: "fCat" }), CATS.map(function (c) { return [c[0], c[2] + " " + c[0]]; }));
+    var presets = el("div", { class: "page", style: "gap:8px", id: "fPresetsBox" }, [el("span", { class: "note", text: "Pick one to fill in the name and how often, or type your own below." }),
+      el("div", { class: "presets" }, MAINT_PRESETS.map(function (pr) { return el("button", { type: "button", class: "mini", text: pr[0], onclick: function () { $("fName").value = pr[0]; $("fFreq").value = pr[1]; sync(); } }); }))]);
+    var linkBox = el("div", { class: "page", style: "gap:8px", id: "fLinks" });
+    function linkRow(l) {
+      l = l || {};
+      var r = el("div", { class: "lrow" }, [
+        el("input", { "data-k": "label", placeholder: "Label (optional)", "aria-label": "Link label", autocomplete: "off" }),
+        el("input", { "data-k": "url", class: "u", placeholder: "https://…", "aria-label": "Web address", type: "text", inputmode: "url", autocapitalize: "off", spellcheck: "false", autocomplete: "off" })
+      ]);
+      r.appendChild(el("button", { class: "x", type: "button", "aria-label": "Remove link", text: "✕", onclick: function () { r.remove(); } }));
+      r.children[0].value = l.label || ""; r.children[1].value = l.url || "";
+      return r;
+    }
+    var v0 = i || {};
+    (v0.links && v0.links.length ? v0.links : [{}]).forEach(function (l) { linkBox.appendChild(linkRow(l)); });
     var whoSel = opts(el("select", { id: "fWho" }), ["Shared"].concat(settings.people).map(function (p) { return [p, p]; }));
     var form = el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveItem(i); } }, [
-      el("label", { for: "fName" }, ["Name", el("input", { id: "fName", required: "required", autocomplete: "off", placeholder: isId ? "e.g. Emily's passport" : "e.g. Car insurance" })]),
+      presets,
+      el("label", { for: "fName" }, ["Name", el("input", { id: "fName", required: "required", autocomplete: "off", placeholder: isId ? "e.g. Emily's passport" : isM ? "e.g. Gas boiler service" : "e.g. Car insurance" })]),
       el("div", { class: "frow" }, [el("label", { for: "fProv" }, [isId ? "Issued by (optional)" : "Company", el("input", { id: "fProv", autocomplete: "off", placeholder: isId ? "e.g. HM Passport Office" : "e.g. Octopus Energy" })]), el("label", { for: "fCat" }, ["Category", catSel])]),
-      el("div", { class: "frow" }, [el("label", { for: "fAmt" }, ["Cost" + (isId ? " (optional)" : ""), el("input", { id: "fAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })]), el("label", { for: "fFreq" }, ["Frequency", opts(el("select", { id: "fFreq" }), FREQ)])]),
-      el("div", { class: "frow" }, [el("label", { for: "fDue", id: "fDueLab" }, [isId ? "Expiry date" : "Next payment or renewal date", el("input", { id: "fDue", type: "date" })]), el("label", { for: "fPay" }, ["Payment method", opts(el("select", { id: "fPay" }), PAY)])]),
-      el("p", { class: "note", id: "fRollNote", text: "Repeating dates move forward on their own once they pass, so you never need to update them." }),
+      el("div", { class: "frow" }, [el("label", { for: "fAmt", id: "fAmtLab" }, [el("span", { id: "fAmtTxt", text: "Cost" }), el("input", { id: "fAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })]), el("label", { for: "fFreq" }, [el("span", { id: "fFreqTxt", text: "Frequency" }), opts(el("select", { id: "fFreq" }), FREQ)])]),
+      el("div", { class: "frow", id: "fLastRow" }, [el("label", { for: "fLast" }, ["Last done", el("input", { id: "fLast", type: "date" })])]),
+      el("div", { class: "frow" }, [el("label", { for: "fDue", id: "fDueLab" }, [el("span", { id: "fDueTxt" }), el("input", { id: "fDue", type: "date" })]), el("label", { for: "fPay", id: "fPayLab" }, ["Payment method", opts(el("select", { id: "fPay" }), PAY)])]),
+      el("p", { class: "note", id: "fRollNote" }),
       el("div", { class: "frow" }, [
-        el("label", { for: "fEnd" }, ["Contract end date (optional)", el("input", { id: "fEnd", type: "date" })]),
+        el("label", { for: "fEnd", id: "fEndLab" }, ["Contract end date (optional)", el("input", { id: "fEnd", type: "date" })]),
         el("label", { for: "fWho" }, ["Whose", whoSel]),
         el("label", { for: "fRem" }, ["Flag as due soon (days before)", el("input", { id: "fRem", type: "number", min: "0", max: "400", inputmode: "numeric" })])
       ]),
       el("label", { for: "fDoc" }, ["Where the documents are (optional)", el("input", { id: "fDoc", autocomplete: "off" })]),
       el("label", { for: "fRef" }, ["Policy or customer reference (optional)", el("input", { id: "fRef", autocomplete: "off" })]),
+      el("div", { class: "page", style: "gap:8px" }, [el("span", { class: "note", style: "font-weight:500", text: "Links (optional): account page, booking page, manual, the engineer's website" }), linkBox,
+        el("button", { class: "mini", type: "button", text: "Add another link", style: "align-self:flex-start", onclick: function () { linkBox.appendChild(linkRow()); } })]),
       el("div", { class: "hint", id: "fRefHint" }),
       el("label", { for: "fNotes" }, ["Notes (optional)", el("textarea", { id: "fNotes", placeholder: "e.g. call retentions before renewing for a better deal" })]),
       el("div", { class: "hint", id: "fNotesHint" }),
@@ -659,12 +735,22 @@ textarea { resize: vertical; min-height: 64px; }
     s.appendChild(form);
     var v = i || {};
     $("fName").value = v.name || ""; catSel.value = v.category || cat || "Insurance"; $("fProv").value = v.provider || "";
-    $("fAmt").value = penceIn(v.amountP); $("fFreq").value = v.freq || (isId ? "oneoff" : "monthly"); $("fPay").value = v.pay || (isId ? "na" : "dd");
-    $("fDue").value = v.due ? effDue(v) : ""; $("fEnd").value = v.contractEnd || ""; whoSel.value = who(v.owner);
+    $("fAmt").value = penceIn(v.amountP); $("fFreq").value = v.freq || (isId ? "oneoff" : isM ? "yearly" : "monthly"); $("fPay").value = v.pay || (isId || isM ? "na" : "dd");
+    $("fDue").value = isM ? (v.lastDone ? "" : v.due || "") : v.due ? effDue(v) : ""; $("fLast").value = v.lastDone || ""; $("fEnd").value = v.contractEnd || ""; whoSel.value = who(v.owner);
     $("fRem").value = i ? remindOf(i) : (isId ? 180 : settings.remindDays || 30);
     $("fDoc").value = v.docWhere || ""; $("fRef").value = v.ref || ""; $("fNotes").value = v.notes || "";
-    function sync() { $("fRollNote").hidden = $("fFreq").value === "oneoff"; }
-    $("fFreq").addEventListener("change", sync); sync();
+    function sync() {
+      var m = $("fCat").value === "Maintenance", id = $("fCat").value === "Identity", f = $("fFreq").value;
+      $("fPresetsBox").hidden = !m || !!i; $("fLastRow").hidden = !m; $("fPayLab").hidden = m; $("fEndLab").hidden = m && !$("fEnd").value;
+      $("fProv").placeholder = m ? "e.g. the engineer or company" : id ? "e.g. HM Passport Office" : "e.g. Octopus Energy";
+      $("fAmtTxt").textContent = m || id ? "Cost (optional)" : "Cost";
+      $("fFreqTxt").textContent = m ? "How often" : "Frequency";
+      $("fDueTxt").textContent = id ? "Expiry date" : m ? "Next due (only if you don't know when it was last done)" : "Next payment or renewal date";
+      var nx = m && $("fLast").value && STEP[f] ? addMonths($("fLast").value, STEP[f]) : "";
+      $("fRollNote").textContent = m ? (nx ? "Next due " + fmt(nx) + ", worked out from when it was last done. Tap Mark as done on the card each time it's done." : "Add when it was last done and the next date is worked out for you.") : "Repeating dates move forward on their own once they pass, so you never need to update them.";
+      $("fRollNote").hidden = !m && f === "oneoff";
+    }
+    ["fFreq", "fCat", "fLast"].forEach(function (k) { $(k).addEventListener("change", sync); $(k).addEventListener("input", sync); }); sync();
     function sensChk() { var any = false; [["fRef", "fRefHint"], ["fNotes", "fNotesHint"]].forEach(function (p) { var hit = looksSensitive($(p[0]).value); if (hit) any = true; $(p[1]).textContent = hit ? SENS_MSG : ""; }); $("fSensWrap").hidden = !any; if (!any) $("fSensOk").checked = false; }
     ["fRef", "fNotes"].forEach(function (f) { $(f).addEventListener("input", sensChk); }); sensChk(); $("fSensOk").addEventListener("change", function () { $("fErr").textContent = ""; });
     s.scrollTop = 0; if (!i) setTimeout(function () { try { $("fName").focus(); } catch (e) {} }, 50);
@@ -677,11 +763,23 @@ textarea { resize: vertical; min-height: 64px; }
     if (!isFinite(amt) || amt < 0) { err.textContent = "Enter the cost as a number, like 35.99, or leave it blank."; return; }
     if (looksSensitive($("fRef").value) || looksSensitive($("fNotes").value)) { if (!$("fSensOk").checked) { err.textContent = SENS_MSG + " Remove it, or tick the box above to save anyway."; return; } }
     var rem = parseInt($("fRem").value, 10);
+    var links = [], badLink = false;
+    Array.prototype.forEach.call(document.querySelectorAll("#fLinks .lrow"), function (r) {
+      var lab = r.querySelector('[data-k="label"]').value.trim(), raw = r.querySelector('[data-k="url"]').value.trim();
+      if (!raw) { if (lab) badLink = true; return; }
+      var u = safeUrl(raw); if (!u) { badLink = true; return; }
+      links.push({ label: lab, url: u });
+    });
+    if (badLink) { err.textContent = "One of the links isn't a web address. Check it starts with https:// or remove it."; return; }
+    var maintNow = $("fCat").value === "Maintenance", last = maintNow ? $("fLast").value || "" : (i && i.lastDone) || "";
+    if (last && last > today()) { err.textContent = "The last done date is in the future."; return; }
     var body = {
       name: name, category: $("fCat").value, provider: $("fProv").value.trim(), amountP: amt, freq: $("fFreq").value,
       due: $("fDue").value || "", pay: $("fPay").value, contractEnd: $("fEnd").value || "", owner: $("fWho").value,
-      remindDays: isFinite(rem) ? rem : null, docWhere: $("fDoc").value.trim(), ref: $("fRef").value.trim(), notes: $("fNotes").value.trim(), updatedAt: now()
+      remindDays: isFinite(rem) ? rem : null, docWhere: $("fDoc").value.trim(), ref: $("fRef").value.trim(), notes: $("fNotes").value.trim(), updatedAt: now(),
+      links: links, lastDone: last
     };
+    if (maintNow) { body.pay = "na"; var lg = ((i && i.doneLog) || []).slice(); if (last && lg.indexOf(last) === -1) { lg.push(last); lg.sort().reverse(); } body.doneLog = lg.slice(0, 30); }
     $("fSave").disabled = true;
     var p;
     if (i) p = db.doc("hh_items/" + i.id).update(body).then(function () { toast("Saved"); openItem(i.id); });
@@ -914,7 +1012,7 @@ textarea { resize: vertical; min-height: 64px; }
   function startData(d) {
     db = d;
     var timer = setTimeout(function () { setStatus(loaded ? "Can't reach your saved data right now. What you see may be out of date." : "Can't reach your saved data yet. Check your connection; the app keeps trying."); }, 10000);
-    function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
+    function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.links = Array.isArray(o.links) ? o.links.filter(function (l) { return l && typeof l.url === "string"; }) : []; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
     unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
     unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
     unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
