@@ -315,6 +315,8 @@ textarea { resize: vertical; min-height: 64px; }
 .hist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .hist li:last-child { border-bottom: 0; padding-bottom: 0; }
 .hist .when { color: var(--muted); font-size: .82rem; }
+.hist .logday { border-bottom: 0; padding: 14px 0 2px; color: var(--muted); font-size: .85rem; }
+.hist .logrow { align-items: flex-start; }
 .change { font-weight: 600; } .change.up { color: var(--bad); } .change.down { color: var(--ok); }
 .choose { display: grid; gap: 10px; }
 .choose button { display: flex; gap: 14px; align-items: center; text-align: left; border: 0; border-radius: 16px; background: var(--field); padding: 14px; }
@@ -634,7 +636,7 @@ textarea { resize: vertical; min-height: 64px; }
   // ---------- To-do list ----------
   function todoRow(t) {
     var cb = el("input", { type: "checkbox", "aria-label": (t.done ? "Mark not done: " : "Mark done: ") + t.text }); cb.checked = !!t.done; cb.disabled = readOnly;
-    cb.addEventListener("change", function () { db.doc("hh_todos/" + t.id).update({ done: cb.checked, doneAt: cb.checked ? now() : "", doneBy: cb.checked ? me : "" }).catch(writeFailed); });
+    cb.addEventListener("change", function () { db.doc("hh_todos/" + t.id).update({ done: cb.checked, doneAt: cb.checked ? now() : "", doneBy: cb.checked ? me : "" }).then(function () { logAct(cb.checked ? "ticked off" : "unticked", "to-do", t.text); }, writeFailed); });
     var d = t.due && !t.done ? daysUntil(t.due) : null, extra = [];
     if (t.due) extra.push(el("span", { text: (t.done ? "Was due " : "Due ") + fmt(t.due, false) }));
     if (d !== null) extra.push(dlBadge(d, d < 0 || d <= 2 ? "bad" : d <= 7 ? "warn" : "ok"));
@@ -659,14 +661,14 @@ textarea { resize: vertical; min-height: 64px; }
     e.preventDefault(); var v = $("tdText").value.trim(); if (!v) { $("tdText").focus(); return; }
     if (looksSensitive(v)) { toast(SENS_MSG); return; }
     var id = db.collection("hh_todos").doc().id;
-    db.doc("hh_todos/" + id).set({ text: v, due: $("tdDue").value || "", who: $("tdWho").value || "Shared", done: false, createdAt: now(), addedBy: me }).then(function () { $("tdText").value = ""; $("tdDue").value = ""; $("tdWho").value = "Shared"; $("tdText").focus(); }, writeFailed);
+    db.doc("hh_todos/" + id).set({ text: v, due: $("tdDue").value || "", who: $("tdWho").value || "Shared", done: false, createdAt: now(), addedBy: me }).then(function () { logAct("added", "to-do", v, $("tdDue").value ? "due " + fmt($("tdDue").value) : ""); $("tdText").value = ""; $("tdDue").value = ""; $("tdWho").value = "Shared"; $("tdText").focus(); }, writeFailed);
   });
   $("todoClear").addEventListener("click", function () {
     var b = $("todoClear"), done = todos.filter(function (t) { return t.done; });
     if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Tap again to clear " + done.length; setTimeout(function () { b.removeAttribute("data-armed"); b.textContent = "Clear done items"; }, 4000); return; }
     b.removeAttribute("data-armed"); b.textContent = "Clear done items";
     var chain = Promise.resolve(); done.forEach(function (t) { chain = chain.then(function () { return db.doc("hh_todos/" + t.id).delete(); }); });
-    chain.then(function () { toast("Cleared " + done.length + " done " + (done.length === 1 ? "item" : "items")); }, writeFailed);
+    chain.then(function () { logAct("cleared " + done.length + " done", "", "to-dos", done.map(function (t) { return t.text; }).join(", ")); toast("Cleared " + done.length + " done " + (done.length === 1 ? "item" : "items")); }, writeFailed);
   });
   function openTodo(id) {
     var t = byId(todos, id); if (!t) return;
@@ -680,7 +682,8 @@ textarea { resize: vertical; min-height: 64px; }
     s.appendChild(el("form", { class: "box", onsubmit: function (e) {
       e.preventDefault(); var v = $("eTdText").value.trim(); if (!v) { $("eTdErr").textContent = "Write what needs doing."; return; }
       if (looksSensitive(v)) { $("eTdErr").textContent = SENS_MSG; return; }
-      db.doc("hh_todos/" + t.id).update({ text: v, due: $("eTdDue").value || "", who: $("eTdWho").value }).then(function () { toast("Saved"); closeSheet(); }, writeFailed);
+      var upd = { text: v, due: $("eTdDue").value || "", who: $("eTdWho").value }, dt = diffText(t, upd);
+      db.doc("hh_todos/" + t.id).update(upd).then(function () { if (dt) logAct("edited", "to-do", v, dt); toast("Saved"); closeSheet(); }, writeFailed);
     } }, [
       el("label", { for: "eTdText" }, ["To-do", el("input", { id: "eTdText", autocomplete: "off" })]),
       el("div", { class: "frow" }, [el("label", { for: "eTdDue" }, ["Due date (optional)", el("input", { id: "eTdDue", type: "date" })]), el("label", { for: "eTdWho" }, ["Who it's for", ws])]),
@@ -711,7 +714,7 @@ textarea { resize: vertical; min-height: 64px; }
   // ---------- Sheet ----------
   var mode = null, openId = null, lastFocus = null;
   function openSheet() { lastFocus = document.activeElement; $("scrim").hidden = false; }
-  function closeSheet() { $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
+  function closeSheet() { if (typeof logUnsub === "function") { try { logUnsub(); } catch (e) {} logUnsub = null; } $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
   $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) closeSheet(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("scrim").hidden) closeSheet(); });
   function head(title, sub) {
@@ -803,7 +806,7 @@ textarea { resize: vertical; min-height: 64px; }
     var t = today(), log = [t].concat((i.doneLog || []).filter(function (x) { return x && x !== t; })).slice(0, 30);
     if (i.lastDone && log.indexOf(i.lastDone) === -1) log.splice(1, 0, i.lastDone);
     var b = $("doneBtn"); if (b) b.disabled = true;
-    db.doc("hh_items/" + i.id).update({ lastDone: t, doneLog: log, updatedAt: now() }).then(function () { toast(STEP[i.freq] ? "Marked as done. Next due " + fmt(addMonths(t, STEP[i.freq])) : "Marked as done"); }, function (e) { if (b) b.disabled = false; writeFailed(e); });
+    db.doc("hh_items/" + i.id).update({ lastDone: t, doneLog: log, updatedAt: now() }).then(function () { logAct("ticked off", "item", i.name, i.lastDone ? "Previously done " + fmt(i.lastDone) : ""); toast(STEP[i.freq] ? "Marked as done. Next due " + fmt(addMonths(t, STEP[i.freq])) : "Marked as done"); }, function (e) { if (b) b.disabled = false; writeFailed(e); });
   }
 
   // ---------- Item form ----------
@@ -906,15 +909,77 @@ textarea { resize: vertical; min-height: 64px; }
     if (maintNow) { body.pay = "na"; var lg = ((i && i.doneLog) || []).slice(); if (last && lg.indexOf(last) === -1) { lg.push(last); lg.sort().reverse(); } body.doneLog = lg.slice(0, 30); }
     $("fSave").disabled = true;
     var p;
-    if (i) p = db.doc("hh_items/" + i.id).update(body).then(function () { toast("Saved"); openItem(i.id); });
+    if (i) { var dt = diffText(i, body); p = db.doc("hh_items/" + i.id).update(body).then(function () { if (dt) logAct("edited", "item", body.name, dt); toast("Saved"); openItem(i.id); }); }
     else {
       body.createdAt = now(); body.addedBy = me;
       var nid = db.collection("hh_items").doc().id;
-      p = db.doc("hh_items/" + nid).set(body).then(function () { toast("Added"); openItem(nid); });
+      p = db.doc("hh_items/" + nid).set(body).then(function () { logAct("added", "item", body.name, [body.category, body.amountP ? money(body.amountP) + " " + (FREQ_SHORT[body.freq] || "") : "", body.due ? "date " + fmt(body.due) : body.lastDone ? "last done " + fmt(body.lastDone) : ""].filter(Boolean).join(", ")); toast("Added"); openItem(nid); });
     }
     p.catch(function (e) { var b = $("fSave"); if (b) b.disabled = false; writeFailed(e); });
   }
-  function removeDoc(path) { db.doc(path).delete().then(function () { toast("Deleted"); closeSheet(); }, writeFailed); }
+  // ---------- Activity log ----------
+  // Every change is written to hh_log: who, when, what and (for edits) which fields changed.
+  var KIND = { hh_items: "item", hh_trips: "trip", hh_notes: "note", hh_todos: "to-do" };
+  function logAct(action, kind, name, detail) {
+    if (!db || demo) return;
+    try { db.collection("hh_log").doc().set({ at: now(), by: me || "Someone", action: action, kind: kind, name: String(name || "").slice(0, 120), detail: String(detail || "").slice(0, 600) }).catch(function () {}); } catch (e) {}
+  }
+  function nameOf(path) {
+    var p = path.split("/"), list = { hh_items: items, hh_trips: trips, hh_notes: notes, hh_todos: todos }[p[0]] || [], o = byId(list, p[1]);
+    return o ? o.name || o.title || o.text || "" : "";
+  }
+  var FIELD = [["name", "Name"], ["category", "Category"], ["provider", "Company"], ["amountP", "Cost", function (v) { return v ? money(v) : "none"; }], ["freq", "Frequency", function (v) { return labelOf(FREQ, v); }],
+    ["due", "Date", function (v) { return v ? fmt(v) : "none"; }], ["lastDone", "Last done", function (v) { return v ? fmt(v) : "none"; }], ["pay", "Payment", function (v) { return labelOf(PAY, v); }],
+    ["contractEnd", "Contract end", function (v) { return v ? fmt(v) : "none"; }], ["owner", "Whose"], ["remindDays", "Reminder", function (v) { return v == null ? "default" : v + " days"; }],
+    ["docWhere", "Documents"], ["ref", "Reference", null, true], ["notes", "Notes", null, true], ["links", "Links", function (v) { return (v || []).length + " link" + ((v || []).length === 1 ? "" : "s"); }],
+    ["destination", "Destination"], ["travellers", "Who's going"], ["start", "Leave", function (v) { return v ? fmt(v) : "none"; }], ["end", "Back", function (v) { return v ? fmt(v) : "none"; }],
+    ["stay", "Staying at"], ["flights", "Flights", function (v) { return (v || []).length + " flight" + ((v || []).length === 1 ? "" : "s"); }],
+    ["title", "Title"], ["body", "Text", null, true], ["text", "To-do"], ["who", "Who it's for"]];
+  function diffText(o, n) {
+    var out = [];
+    FIELD.forEach(function (f) {
+      if (!(f[0] in n)) return;
+      var a = o ? o[f[0]] : undefined, b = n[f[0]];
+      if (f[0] === "due" && o && o.due && o.freq && !isMaint(o)) a = effDue(o);
+      if (f[0] === "owner" && o && "category" in o) { a = who(a); b = who(b); }
+      if (f[0] === "remindDays" && o && "category" in o) { a = remindOf(o); b = remindOf(Object.assign({}, o, n)); }
+      if (JSON.stringify(a == null || a === "" ? null : a) === JSON.stringify(b == null || b === "" ? null : b)) return;
+      if (f[3]) { out.push(f[1] + " changed"); return; }
+      var show = f[2] || function (v) { return v == null || v === "" ? "none" : String(v); };
+      out.push(f[1] + ": " + show(a) + " → " + show(b));
+    });
+    return out.join("; ");
+  }
+  function removeDoc(path) {
+    var nm = nameOf(path), k = KIND[path.split("/")[0]] || "entry";
+    db.doc(path).delete().then(function () { logAct("deleted", k, nm); toast("Deleted"); closeSheet(); }, writeFailed);
+  }
+  var logUnsub = null;
+  function openLog() {
+    mode = "log"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Activity log", "Who added, changed or deleted what. Newest first."));
+    var list = el("ul", { class: "hist", id: "logList" }, [el("li", {}, [el("span", { class: "note", text: "Loading…" })])]);
+    s.appendChild(list);
+    var q = db.collection("hh_log"); if (q.orderBy) q = q.orderBy("at", "desc").limit(200);
+    if (logUnsub) logUnsub();
+    logUnsub = q.onSnapshot(function (snap) {
+      if (mode !== "log" || !$("logList")) return;
+      var rows = snap.docs.map(function (d) { return d.data(); }).sort(function (a, b) { return (b.at || "") < (a.at || "") ? -1 : 1; });
+      var l = $("logList"); l.textContent = "";
+      if (!rows.length) l.appendChild(el("li", {}, [el("span", { class: "note", text: "Nothing yet. Changes from now on will show here." })]));
+      var lastDay = "";
+      rows.forEach(function (r) {
+        var d = new Date(r.at), day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        if (day !== lastDay) { l.appendChild(el("li", { class: "logday" }, [el("b", { text: day })])); lastDay = day; }
+        l.appendChild(el("li", { class: "logrow" }, [
+          el("div", {}, [el("div", {}, [el("b", { text: r.by || "Someone" }), " " + (r.action || "changed") + " " + (r.kind ? "the " + r.kind + " " : ""), r.kind ? el("b", { text: r.name ? "\u201C" + r.name + "\u201D" : "" }) : (r.name || "")]),
+            r.detail ? el("div", { class: "when", text: r.detail }) : null]),
+          el("span", { class: "when", text: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) })
+        ]));
+      });
+    }, function () { var l = $("logList"); if (l) { l.textContent = ""; l.appendChild(el("li", {}, [el("span", { class: "err", text: "Couldn't load the activity log." })])); } });
+  }
 
   // ---------- Trips ----------
   var PREP = ["Passports valid for 6+ months after return", "Travel insurance covers these dates", "EHIC / GHIC card packed", "Online check-in done", "Airport parking or transfer booked", "Currency or travel card sorted", "Someone to water plants / feed pets"];
@@ -938,12 +1003,12 @@ textarea { resize: vertical; min-height: 64px; }
     var ul = el("ul", { class: "checklist" });
     cl.forEach(function (c, ix) {
       var cb = el("input", { type: "checkbox", id: "cl" + ix }); cb.checked = !!c.done; cb.disabled = readOnly;
-      cb.addEventListener("change", function () { var n = cl.slice(); n[ix] = { text: c.text, done: cb.checked }; db.doc("hh_trips/" + t.id).update({ checklist: n, updatedAt: now() }).catch(writeFailed); });
+      cb.addEventListener("change", function () { var n = cl.slice(); n[ix] = { text: c.text, done: cb.checked }; db.doc("hh_trips/" + t.id).update({ checklist: n, updatedAt: now() }).then(function () { logAct(cb.checked ? "ticked off" : "unticked", "trip", t.name, c.text); }, writeFailed); });
       ul.appendChild(el("li", { class: c.done ? "done" : "" }, [el("label", { class: "check", for: "cl" + ix }, [cb, el("span", { text: c.text })])]));
     });
     var box = el("div", { class: "box" }, [el("h3", { text: "Before we go (" + cl.filter(function (c) { return c.done; }).length + " of " + cl.length + ")" }), ul]);
     if (!readOnly) {
-      box.appendChild(el("form", { class: "frow", onsubmit: function (e) { e.preventDefault(); var v = $("clNew").value.trim(); if (!v) return; db.doc("hh_trips/" + t.id).update({ checklist: cl.concat([{ text: v, done: false }]), updatedAt: now() }).then(function () { $("clNew").value = ""; }, writeFailed); } }, [
+      box.appendChild(el("form", { class: "frow", onsubmit: function (e) { e.preventDefault(); var v = $("clNew").value.trim(); if (!v) return; db.doc("hh_trips/" + t.id).update({ checklist: cl.concat([{ text: v, done: false }]), updatedAt: now() }).then(function () { logAct("added a to-do to", "trip", t.name, v); $("clNew").value = ""; }, writeFailed); } }, [
         el("input", { id: "clNew", autocomplete: "off", placeholder: "Add a to-do", "aria-label": "Add a to-do" }), el("button", { class: "btn", type: "submit", text: "Add", style: "flex:0 0 auto" })
       ]));
     }
@@ -1005,11 +1070,11 @@ textarea { resize: vertical; min-height: 64px; }
     var body = { name: name, destination: $("tDest").value.trim(), travellers: $("tWho").value, start: start, end: end, flights: flights, stay: $("tStay").value.trim(), notes: $("tNotes").value.trim(), updatedAt: now() };
     $("tSave").disabled = true;
     var p;
-    if (t) p = db.doc("hh_trips/" + t.id).update(body).then(function () { toast("Trip saved"); openTrip(t.id); });
+    if (t) { var dt = diffText(t, body); p = db.doc("hh_trips/" + t.id).update(body).then(function () { if (dt) logAct("edited", "trip", body.name, dt); toast("Trip saved"); openTrip(t.id); }); }
     else {
       body.checklist = PREP.map(function (x) { return { text: x, done: false }; }); body.createdAt = now(); body.addedBy = me;
       var nid = db.collection("hh_trips").doc().id;
-      p = db.doc("hh_trips/" + nid).set(body).then(function () { toast("Trip added"); openTrip(nid); });
+      p = db.doc("hh_trips/" + nid).set(body).then(function () { logAct("added", "trip", body.name, fmt(body.start) + (body.end ? " to " + fmt(body.end) : "")); toast("Trip added"); openTrip(nid); });
     }
     p.catch(function (e) { var b = $("tSave"); if (b) b.disabled = false; writeFailed(e); });
   }
@@ -1067,11 +1132,11 @@ textarea { resize: vertical; min-height: 64px; }
     var doc = { title: title, body: body, updatedAt: now(), updatedBy: me };
     $("nSave").disabled = true;
     var p;
-    if (n) p = db.doc("hh_notes/" + n.id).update(doc).then(function () { toast("Note saved"); openNote(n.id); });
+    if (n) { var dt = diffText(n, doc); p = db.doc("hh_notes/" + n.id).update(doc).then(function () { if (dt) logAct("edited", "note", title, dt); toast("Note saved"); openNote(n.id); }); }
     else {
       doc.createdAt = now(); doc.addedBy = me;
       var nid = db.collection("hh_notes").doc().id;
-      p = db.doc("hh_notes/" + nid).set(doc).then(function () { toast("Note added"); openNote(nid); });
+      p = db.doc("hh_notes/" + nid).set(doc).then(function () { logAct("added", "note", title); toast("Note added"); openNote(nid); });
     }
     p.catch(function (e) { var b = $("nSave"); if (b) b.disabled = false; writeFailed(e); });
   }
@@ -1098,6 +1163,7 @@ textarea { resize: vertical; min-height: 64px; }
         el("div", { class: "frow" }, [el("label", { for: "sP1" }, ["First person", el("input", { id: "sP1", autocomplete: "off" })]), el("label", { for: "sP2" }, ["Second person", el("input", { id: "sP2", autocomplete: "off" })])]),
         el("div", { class: "frow" }, [el("label", { for: "sCur" }, ["Currency", cur]), el("label", { for: "sRem" }, ["Default reminder (days before)", el("input", { id: "sRem", type: "number", min: "0", max: "400", inputmode: "numeric" })])])
       ]),
+      el("div", { class: "box" }, [el("h3", { text: "Activity log" }), el("p", { class: "note", text: "See who added, changed, ticked or deleted what, and when." }), el("button", { class: "btn", type: "button", text: "Open activity log", onclick: openLog })]),
       el("div", { class: "box" }, [el("h3", { text: "Theme" }), grid, el("p", { class: "note", text: "On this device only, so you can each pick your own." })]),
       el("div", { class: "box" }, [
         el("h3", { text: "Backup" }),
@@ -1128,7 +1194,7 @@ textarea { resize: vertical; min-height: 64px; }
     trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
     tds.forEach(function (o) { var id = okId(o.id) || db.collection("hh_todos").doc().id; chain = chain.then(function () { return db.doc("hh_todos/" + id).set(clean(o)); }); });
     nts.forEach(function (o) { var id = okId(o.id) || db.collection("hh_notes").doc().id; chain = chain.then(function () { return db.doc("hh_notes/" + id).set(clean(o)); }); });
-    chain.then(function () { toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
+    chain.then(function () { logAct("brought in a backup:", "", its.length + " items, " + trs.length + " trips, " + nts.length + " notes, " + tds.length + " to-dos"); toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
       function (e) { btn.disabled = false; btn.textContent = "Add from backup"; writeFailed(e); });
   }
   function saveSettings() {
@@ -1142,7 +1208,7 @@ textarea { resize: vertical; min-height: 64px; }
       items.forEach(function (i) { ren.forEach(function (x) { if (i.owner === x[0]) chain = chain.then(function () { return db.doc("hh_items/" + i.id).update({ owner: x[1] }); }); }); });
       trips.forEach(function (t) { ren.forEach(function (x) { if (t.travellers === x[0]) chain = chain.then(function () { return db.doc("hh_trips/" + t.id).update({ travellers: x[1] }); }); }); });
       if (whoFilter !== "all" && whoFilter !== "Shared") whoFilter = "all";
-      return chain.then(function () { toast("Settings saved"); closeSheet(); });
+      return chain.then(function () { logAct("changed", "", "settings"); toast("Settings saved"); closeSheet(); });
     }).catch(writeFailed);
   }
 
