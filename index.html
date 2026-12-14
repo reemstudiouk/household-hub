@@ -1022,7 +1022,7 @@ textarea { resize: vertical; min-height: 64px; }
   var mode = null, openId = null, lastFocus = null;
   function openSheet() { lastFocus = document.activeElement; $("scrim").hidden = false; }
   function closeSheet() { if (typeof logUnsub === "function") { try { logUnsub(); } catch (e) {} logUnsub = null; } $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
-  $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) closeSheet(); });
+  // Popups close only with their own ✕ or Cancel buttons (or Esc), so a stray tap outside doesn't lose what was typed.
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("scrim").hidden) closeSheet(); });
   function head(title, sub) {
     return el("div", { class: "shead" }, [el("div", {}, [el("h2", { id: "sheetTitle", text: title }), sub ? el("p", { class: "note", text: sub }) : null]), el("button", { class: "close", type: "button", "aria-label": "Close", text: "✕", onclick: closeSheet })]);
