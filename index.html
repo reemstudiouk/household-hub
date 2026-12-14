@@ -99,7 +99,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lab button { border: 0; background: none; color: var(--accent); font: inherit; letter-spacing: inherit; text-transform: none; font-size: .86rem; font-weight: 600; padding: 0; }
 </style>
 <div class="band"><div class="band-in">
-  <header class="top"><h1>Household Hub</h1><span class="who" id="who"></span></header>
+  <header class="top"><h1>Household Hub</h1><span class="who" style="display:flex;gap:8px;align-items:center"><button type="button" class="mini" id="settingsBtn" aria-label="Settings" style="display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button><span id="who"></span></span></header>
   <div id="summary" aria-live="polite"></div>
 </div></div>
 <div class="wrap">
@@ -164,6 +164,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     <div class="lab"><span>Coming up</span><button type="button" id="seeAll">See all</button></div>
     <div class="page" id="upcoming" style="gap:10px"></div>
     <p class="note" id="upEmpty" hidden>Nothing due in the next 60 days.</p>
+    <div class="lab"><span>Trips</span><button type="button" id="seeTrips">All trips</button></div>
+    <div class="trips" id="homeTrips"></div>
+    <p class="note" id="homeTripsEmpty" hidden>No trips planned. Add one from the Add button.</p>
     <div class="lab"><span>Running costs</span></div>
     <div class="costs" id="costs"></div>
   </main>
@@ -210,6 +213,41 @@ details.donebox .rows { margin-top: 10px; }
     <p class="note" id="tripEmpty" hidden>No trips yet. Add one with its flights and a packing-and-prep checklist.</p>
     <details class="donebox" id="pastBox" hidden><summary id="pastSum"></summary><div class="trips" id="pastList" style="margin-top:10px"></div></details>
   </main>
+
+<style>
+.notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.ncard { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border: 0; text-align: left; width: 100%; color: var(--ink); }
+.ncard b { font-size: 1.02rem; font-weight: 700; }
+.ncard .snip { color: var(--muted); font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.ncard small { color: var(--muted); font-size: .78rem; }
+.todo-add { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.todo-add input, .todo-add select { background: var(--field); box-shadow: none; }
+.td { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.td:last-child { border-bottom: 0; }
+.td input[type=checkbox] { width: 24px; height: 24px; flex: none; accent-color: var(--accent); margin: 0; padding: 0; box-shadow: none; }
+.td .tdm { flex: 1; border: 0; background: none; text-align: left; padding: 4px 0; display: flex; flex-direction: column; gap: 2px; color: var(--ink); min-height: 40px; justify-content: center; }
+.td .tdt { font-weight: 500; overflow-wrap: anywhere; }
+.td .tdx { color: var(--muted); font-size: .82rem; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.td.done .tdt { text-decoration: line-through; color: var(--muted); }
+.nbody { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 1rem; line-height: 1.6; }
+.nbody a { color: var(--accent); }
+</style>
+  <main id="todoPage" class="page" hidden>
+    <div class="top"><h2>To-do list</h2><span class="note num" id="todoCount"></span></div>
+    <form class="todo-add" id="todoForm" autocomplete="off">
+      <input id="tdText" placeholder="Add a to-do, e.g. Book the boiler service" aria-label="New to-do">
+      <div class="frow"><input id="tdDue" type="date" aria-label="Due date (optional)"><select id="tdWho" aria-label="Who it's for"></select><button class="btn primary" type="submit" style="flex:0 0 auto">Add</button></div>
+    </form>
+    <div class="rows" id="todoList"></div>
+    <p class="note" id="todoEmpty" hidden>Nothing to do. Add anything you both need to remember.</p>
+    <details class="donebox" id="todoDoneBox" hidden><summary id="todoDoneSum"></summary><div class="rows" id="todoDoneList"></div><button class="mini" type="button" id="todoClear" style="margin-top:10px">Clear done items</button></details>
+  </main>
+  <main id="notesPage" class="page" hidden>
+    <div class="top"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
+    <input class="search" id="noteSearch" type="search" placeholder="Search notes" aria-label="Search notes" hidden>
+    <div class="notes" id="noteList"></div>
+    <p class="note" id="noteEmpty" hidden>No notes yet. Add one for anything worth keeping: the Wi-Fi password location, the boiler model, a plumber you liked.</p>
+  </main>
   </div>
 </div>
 
@@ -229,8 +267,8 @@ details.donebox .rows { margin-top: 10px; }
   <button type="button" data-page="home" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span>Home</span><span class="dot" id="navDot" hidden></span></button>
   <button type="button" data-page="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>All items</span></button>
   <button type="button" class="add" id="addBtn"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span>Add</span></button>
-  <button type="button" data-page="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-2 1z"/><path d="M3 21h18"/></svg><span>Trips</span></button>
-  <button type="button" id="settingsBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+  <button type="button" data-page="todo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1"/><path d="m4 15.5 1.5 1.5L8 14.5M11 6.5h10M11 16h10"/></svg><span>To-do</span></button>
+  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Notes</span></button>
 </nav>
 
 <style>
@@ -277,6 +315,8 @@ textarea { resize: vertical; min-height: 64px; }
 .hist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .hist li:last-child { border-bottom: 0; padding-bottom: 0; }
 .hist .when { color: var(--muted); font-size: .82rem; }
+.hist .logday { border-bottom: 0; padding: 14px 0 2px; color: var(--muted); font-size: .85rem; }
+.hist .logrow { align-items: flex-start; }
 .change { font-weight: 600; } .change.up { color: var(--bad); } .change.down { color: var(--ok); }
 .choose { display: grid; gap: 10px; }
 .choose button { display: flex; gap: 14px; align-items: center; text-align: left; border: 0; border-radius: 16px; background: var(--field); padding: 14px; }
@@ -300,7 +340,7 @@ textarea { resize: vertical; min-height: 64px; }
 <script>
 (function () {
   "use strict";
-  var db = null, items = [], trips = [], loaded = false, me = "", demo = false, readOnly = false;
+  var db = null, items = [], trips = [], notes = [], todos = [], noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
   var settings = { people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 };
   var page = "home", kindFilter = "all", whoFilter = "all", query = "", sortBy = "due";
   try { sortBy = localStorage.getItem("hh-sort") || "due"; } catch (e) {}
@@ -322,7 +362,7 @@ textarea { resize: vertical; min-height: 64px; }
   // ---------- Reference data ----------
   var CATS = [
     ["Insurance", "#2f62c9", "\u{1F6E1}\uFE0F"], ["Energy", "#d47b0f", "\u26A1"], ["Water", "#1389a8", "\u{1F4A7}"], ["Council tax", "#6b55cf", "\u{1F3DB}\uFE0F"], ["Broadband", "#0f8574", "\u{1F4F6}"],
-    ["Mobile", "#cf2f6a", "\u{1F4F1}"], ["Tax", "#b33d2c", "\u{1F9FE}"], ["Car", "#4a5568", "\u{1F697}"], ["Identity", "#86622d", "\u{1FAAA}"], ["Home", "#2d8040", "\u{1F3E0}"],
+    ["Mobile", "#cf2f6a", "\u{1F4F1}"], ["Tax", "#b33d2c", "\u{1F9FE}"], ["Car", "#4a5568", "\u{1F697}"], ["Identity", "#86622d", "\u{1FAAA}"], ["Home", "#2d8040", "\u{1F3E0}"], ["Mortgage & loans", "#1f5f7a", "\u{1F3E6}"],
     ["Maintenance", "#b4521f", "\u{1F527}"], ["Subscriptions", "#9532ad", "\u{1F501}"], ["TV licence", "#38609c", "\u{1F4FA}"], ["Other", "#6b6e7b", "\u{1F4CC}"]
   ];
   function catRow(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i]; return CATS[CATS.length - 1]; }
@@ -569,28 +609,112 @@ textarea { resize: vertical; min-height: 64px; }
     $("tripEmpty").hidden = !(loaded && !up.length);
     $("pastBox").hidden = !past.length; $("pastSum").textContent = "Past trips (" + past.length + ")";
     var pl = $("pastList"); pl.textContent = ""; past.forEach(function (t) { pl.appendChild(tripCard(t)); });
+    var ht = $("homeTrips"); ht.textContent = ""; up.slice(0, 2).forEach(function (t) { ht.appendChild(tripCard(t)); });
+    ht.hidden = !up.length; $("homeTripsEmpty").hidden = !(loaded && !up.length);
     $("addTrip").hidden = readOnly;
   }
 
+  // ---------- Notes page ----------
+  function snippet(t) { return String(t || "").trim().slice(0, 240); }
+  function renderNotes() {
+    var q = noteQuery.trim().toLowerCase();
+    var vis = notes.filter(function (n) { return !q || ((n.title || "") + " " + (n.body || "")).toLowerCase().indexOf(q) !== -1; })
+      .sort(function (a, b) { return (b.updatedAt || "") < (a.updatedAt || "") ? -1 : (b.updatedAt || "") > (a.updatedAt || "") ? 1 : 0; });
+    var l = $("noteList"); l.textContent = "";
+    vis.forEach(function (n) {
+      l.appendChild(el("button", { type: "button", class: "ncard", onclick: function () { openNote(n.id); } }, [
+        el("b", { text: n.title || "Untitled" }), n.body ? el("span", { class: "snip", text: snippet(n.body) }) : null,
+        el("small", { text: "Updated " + (n.updatedAt ? new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "") + (n.updatedBy ? " by " + n.updatedBy : "") })
+      ]));
+    });
+    $("noteSearch").hidden = notes.length < 4;
+    $("noteEmpty").hidden = !(loaded && !vis.length);
+    $("noteEmpty").textContent = notes.length ? "No notes match that search." : "No notes yet. Add one for anything worth keeping: where the stopcock is, the boiler model, a plumber you liked.";
+    $("addNote").hidden = readOnly;
+  }
+
+  // ---------- To-do list ----------
+  function todoRow(t) {
+    var cb = el("input", { type: "checkbox", "aria-label": (t.done ? "Mark not done: " : "Mark done: ") + t.text }); cb.checked = !!t.done; cb.disabled = readOnly;
+    cb.addEventListener("change", function () { db.doc("hh_todos/" + t.id).update({ done: cb.checked, doneAt: cb.checked ? now() : "", doneBy: cb.checked ? me : "" }).then(function () { logAct(cb.checked ? "ticked off" : "unticked", "to-do", t.text); }, writeFailed); });
+    var d = t.due && !t.done ? daysUntil(t.due) : null, extra = [];
+    if (t.due) extra.push(el("span", { text: (t.done ? "Was due " : "Due ") + fmt(t.due, false) }));
+    if (d !== null) extra.push(dlBadge(d, d < 0 || d <= 2 ? "bad" : d <= 7 ? "warn" : "ok"));
+    if (t.who && t.who !== "Shared") extra.push(el("span", { text: (extra.length ? "· " : "") + t.who }));
+    if (t.done && t.doneBy) extra.push(el("span", { text: (extra.length ? "· " : "") + "done by " + t.doneBy }));
+    return el("div", { class: "td" + (t.done ? " done" : "") }, [cb,
+      el("button", { type: "button", class: "tdm", onclick: function () { openTodo(t.id); } }, [el("span", { class: "tdt", text: t.text }), extra.length ? el("span", { class: "tdx" }, extra) : null])]);
+  }
+  function renderTodos() {
+    var open = todos.filter(function (t) { return !t.done; }).sort(function (a, b) {
+      if (a.due && b.due) return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; if (a.due) return -1; if (b.due) return 1; return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1; });
+    var done = todos.filter(function (t) { return t.done; }).sort(function (a, b) { return (b.doneAt || "") < (a.doneAt || "") ? -1 : 1; });
+    var l = $("todoList"); l.textContent = ""; open.forEach(function (t) { l.appendChild(todoRow(t)); });
+    l.hidden = !open.length; $("todoEmpty").hidden = !(loaded && !open.length);
+    $("todoCount").textContent = loaded ? open.length + " to do" : "";
+    $("todoDoneBox").hidden = !done.length; $("todoDoneSum").textContent = "Done (" + done.length + ")";
+    var dl = $("todoDoneList"); dl.textContent = ""; done.slice(0, 50).forEach(function (t) { dl.appendChild(todoRow(t)); });
+    $("todoForm").hidden = readOnly; $("todoClear").hidden = readOnly;
+    var ws = $("tdWho"), cur = ws.value; ws.textContent = ""; opts(ws, [["Shared", "Either of us"]].concat(settings.people.map(function (p) { return [p, p]; })), cur || "Shared"); if (!ws.value) ws.value = "Shared";
+  }
+  $("todoForm").addEventListener("submit", function (e) {
+    e.preventDefault(); var v = $("tdText").value.trim(); if (!v) { $("tdText").focus(); return; }
+    if (looksSensitive(v)) { toast(SENS_MSG); return; }
+    var id = db.collection("hh_todos").doc().id;
+    db.doc("hh_todos/" + id).set({ text: v, due: $("tdDue").value || "", who: $("tdWho").value || "Shared", done: false, createdAt: now(), addedBy: me }).then(function () { logAct("added", "to-do", v, $("tdDue").value ? "due " + fmt($("tdDue").value) : ""); $("tdText").value = ""; $("tdDue").value = ""; $("tdWho").value = "Shared"; $("tdText").focus(); }, writeFailed);
+  });
+  $("todoClear").addEventListener("click", function () {
+    var b = $("todoClear"), done = todos.filter(function (t) { return t.done; });
+    if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Tap again to clear " + done.length; setTimeout(function () { b.removeAttribute("data-armed"); b.textContent = "Clear done items"; }, 4000); return; }
+    b.removeAttribute("data-armed"); b.textContent = "Clear done items";
+    var chain = Promise.resolve(); done.forEach(function (t) { chain = chain.then(function () { return db.doc("hh_todos/" + t.id).delete(); }); });
+    chain.then(function () { logAct("cleared " + done.length + " done", "", "to-dos", done.map(function (t) { return t.text; }).join(", ")); toast("Cleared " + done.length + " done " + (done.length === 1 ? "item" : "items")); }, writeFailed);
+  });
+  function openTodo(id) {
+    var t = byId(todos, id); if (!t) return;
+    if (readOnly) return;
+    mode = "todo"; openId = id; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Edit to-do", "Added" + (t.addedBy ? " by " + t.addedBy : "") + (t.createdAt ? " on " + new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")));
+    var ws = opts(el("select", { id: "eTdWho" }), [["Shared", "Either of us"]].concat(settings.people.map(function (p) { return [p, p]; })));
+    var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+    del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_todos/" + t.id); });
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) {
+      e.preventDefault(); var v = $("eTdText").value.trim(); if (!v) { $("eTdErr").textContent = "Write what needs doing."; return; }
+      if (looksSensitive(v)) { $("eTdErr").textContent = SENS_MSG; return; }
+      var upd = { text: v, due: $("eTdDue").value || "", who: $("eTdWho").value }, dt = diffText(t, upd);
+      db.doc("hh_todos/" + t.id).update(upd).then(function () { if (dt) logAct("edited", "to-do", v, dt); toast("Saved"); closeSheet(); }, writeFailed);
+    } }, [
+      el("label", { for: "eTdText" }, ["To-do", el("input", { id: "eTdText", autocomplete: "off" })]),
+      el("div", { class: "frow" }, [el("label", { for: "eTdDue" }, ["Due date (optional)", el("input", { id: "eTdDue", type: "date" })]), el("label", { for: "eTdWho" }, ["Who it's for", ws])]),
+      el("div", { class: "err", id: "eTdErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", text: "Save" }), del])
+    ]));
+    $("eTdText").value = t.text || ""; $("eTdDue").value = t.due || ""; ws.value = t.who || "Shared";
+  }
+
   function render() {
-    renderHome(); renderItems(); renderTrips();
-    ["home", "items", "trips"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
+    renderHome(); renderItems(); renderTrips(); renderNotes(); renderTodos();
+    ["home", "items", "trips", "todo", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
     $("summary").hidden = page !== "home";
     Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
     $("bnav").hidden = !db || !$("signIn").hidden;
-    $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly;
-    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip();
+    $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly || !db || !$("signIn").hidden;
+    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip(); else if (mode === "note") renderNote();
   }
   function goPage(p) { page = p; render(); window.scrollTo(0, 0); }
   Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.addEventListener("click", function () { goPage(b.getAttribute("data-page")); }); });
   $("seeAll").addEventListener("click", function () { goPage("items"); });
+  $("seeTrips").addEventListener("click", function () { goPage("trips"); });
+  $("noteSearch").addEventListener("input", function (e) { noteQuery = e.target.value; renderNotes(); });
+  $("addNote").addEventListener("click", function () { openNoteForm(null); });
   $("search").addEventListener("input", function (e) { query = e.target.value; renderItems(); });
   $("sort").addEventListener("change", function (e) { sortBy = e.target.value; try { localStorage.setItem("hh-sort", sortBy); } catch (x) {} renderItems(); });
 
   // ---------- Sheet ----------
   var mode = null, openId = null, lastFocus = null;
   function openSheet() { lastFocus = document.activeElement; $("scrim").hidden = false; }
-  function closeSheet() { $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
+  function closeSheet() { if (typeof logUnsub === "function") { try { logUnsub(); } catch (e) {} logUnsub = null; } $("scrim").hidden = true; $("sheet").textContent = ""; mode = null; openId = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
   $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) closeSheet(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("scrim").hidden) closeSheet(); });
   function head(title, sub) {
@@ -603,10 +727,12 @@ textarea { resize: vertical; min-height: 64px; }
     s.appendChild(head("Add to the hub"));
     function opt(t, d, fn) { return el("button", { type: "button", onclick: fn }, [el("span", {}, [el("b", { text: t }), el("span", { text: d })])]); }
     s.appendChild(el("div", { class: "choose" }, [
-      opt("Bill, renewal or contract", "Insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
+      opt("Bill, renewal or contract", "Mortgage, insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
-      opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); })
+      opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
+      opt("To-do", "Something one of you needs to do, with an optional due date", function () { closeSheet(); goPage("todo"); setTimeout(function () { try { $("tdText").focus(); } catch (e) {} }, 50); }),
+      opt("Note", "Anything else worth keeping, with a title", function () { openNoteForm(null); })
     ]));
   });
   $("addTrip").addEventListener("click", function () { openTripForm(null); });
@@ -680,7 +806,7 @@ textarea { resize: vertical; min-height: 64px; }
     var t = today(), log = [t].concat((i.doneLog || []).filter(function (x) { return x && x !== t; })).slice(0, 30);
     if (i.lastDone && log.indexOf(i.lastDone) === -1) log.splice(1, 0, i.lastDone);
     var b = $("doneBtn"); if (b) b.disabled = true;
-    db.doc("hh_items/" + i.id).update({ lastDone: t, doneLog: log, updatedAt: now() }).then(function () { toast(STEP[i.freq] ? "Marked as done. Next due " + fmt(addMonths(t, STEP[i.freq])) : "Marked as done"); }, function (e) { if (b) b.disabled = false; writeFailed(e); });
+    db.doc("hh_items/" + i.id).update({ lastDone: t, doneLog: log, updatedAt: now() }).then(function () { logAct("ticked off", "item", i.name, i.lastDone ? "Previously done " + fmt(i.lastDone) : ""); toast(STEP[i.freq] ? "Marked as done. Next due " + fmt(addMonths(t, STEP[i.freq])) : "Marked as done"); }, function (e) { if (b) b.disabled = false; writeFailed(e); });
   }
 
   // ---------- Item form ----------
@@ -783,15 +909,77 @@ textarea { resize: vertical; min-height: 64px; }
     if (maintNow) { body.pay = "na"; var lg = ((i && i.doneLog) || []).slice(); if (last && lg.indexOf(last) === -1) { lg.push(last); lg.sort().reverse(); } body.doneLog = lg.slice(0, 30); }
     $("fSave").disabled = true;
     var p;
-    if (i) p = db.doc("hh_items/" + i.id).update(body).then(function () { toast("Saved"); openItem(i.id); });
+    if (i) { var dt = diffText(i, body); p = db.doc("hh_items/" + i.id).update(body).then(function () { if (dt) logAct("edited", "item", body.name, dt); toast("Saved"); openItem(i.id); }); }
     else {
       body.createdAt = now(); body.addedBy = me;
       var nid = db.collection("hh_items").doc().id;
-      p = db.doc("hh_items/" + nid).set(body).then(function () { toast("Added"); openItem(nid); });
+      p = db.doc("hh_items/" + nid).set(body).then(function () { logAct("added", "item", body.name, [body.category, body.amountP ? money(body.amountP) + " " + (FREQ_SHORT[body.freq] || "") : "", body.due ? "date " + fmt(body.due) : body.lastDone ? "last done " + fmt(body.lastDone) : ""].filter(Boolean).join(", ")); toast("Added"); openItem(nid); });
     }
     p.catch(function (e) { var b = $("fSave"); if (b) b.disabled = false; writeFailed(e); });
   }
-  function removeDoc(path) { db.doc(path).delete().then(function () { toast("Deleted"); closeSheet(); }, writeFailed); }
+  // ---------- Activity log ----------
+  // Every change is written to hh_log: who, when, what and (for edits) which fields changed.
+  var KIND = { hh_items: "item", hh_trips: "trip", hh_notes: "note", hh_todos: "to-do" };
+  function logAct(action, kind, name, detail) {
+    if (!db || demo) return;
+    try { db.collection("hh_log").doc().set({ at: now(), by: me || "Someone", action: action, kind: kind, name: String(name || "").slice(0, 120), detail: String(detail || "").slice(0, 600) }).catch(function () {}); } catch (e) {}
+  }
+  function nameOf(path) {
+    var p = path.split("/"), list = { hh_items: items, hh_trips: trips, hh_notes: notes, hh_todos: todos }[p[0]] || [], o = byId(list, p[1]);
+    return o ? o.name || o.title || o.text || "" : "";
+  }
+  var FIELD = [["name", "Name"], ["category", "Category"], ["provider", "Company"], ["amountP", "Cost", function (v) { return v ? money(v) : "none"; }], ["freq", "Frequency", function (v) { return labelOf(FREQ, v); }],
+    ["due", "Date", function (v) { return v ? fmt(v) : "none"; }], ["lastDone", "Last done", function (v) { return v ? fmt(v) : "none"; }], ["pay", "Payment", function (v) { return labelOf(PAY, v); }],
+    ["contractEnd", "Contract end", function (v) { return v ? fmt(v) : "none"; }], ["owner", "Whose"], ["remindDays", "Reminder", function (v) { return v == null ? "default" : v + " days"; }],
+    ["docWhere", "Documents"], ["ref", "Reference", null, true], ["notes", "Notes", null, true], ["links", "Links", function (v) { return (v || []).length + " link" + ((v || []).length === 1 ? "" : "s"); }],
+    ["destination", "Destination"], ["travellers", "Who's going"], ["start", "Leave", function (v) { return v ? fmt(v) : "none"; }], ["end", "Back", function (v) { return v ? fmt(v) : "none"; }],
+    ["stay", "Staying at"], ["flights", "Flights", function (v) { return (v || []).length + " flight" + ((v || []).length === 1 ? "" : "s"); }],
+    ["title", "Title"], ["body", "Text", null, true], ["text", "To-do"], ["who", "Who it's for"]];
+  function diffText(o, n) {
+    var out = [];
+    FIELD.forEach(function (f) {
+      if (!(f[0] in n)) return;
+      var a = o ? o[f[0]] : undefined, b = n[f[0]];
+      if (f[0] === "due" && o && o.due && o.freq && !isMaint(o)) a = effDue(o);
+      if (f[0] === "owner" && o && "category" in o) { a = who(a); b = who(b); }
+      if (f[0] === "remindDays" && o && "category" in o) { a = remindOf(o); b = remindOf(Object.assign({}, o, n)); }
+      if (JSON.stringify(a == null || a === "" ? null : a) === JSON.stringify(b == null || b === "" ? null : b)) return;
+      if (f[3]) { out.push(f[1] + " changed"); return; }
+      var show = f[2] || function (v) { return v == null || v === "" ? "none" : String(v); };
+      out.push(f[1] + ": " + show(a) + " → " + show(b));
+    });
+    return out.join("; ");
+  }
+  function removeDoc(path) {
+    var nm = nameOf(path), k = KIND[path.split("/")[0]] || "entry";
+    db.doc(path).delete().then(function () { logAct("deleted", k, nm); toast("Deleted"); closeSheet(); }, writeFailed);
+  }
+  var logUnsub = null;
+  function openLog() {
+    mode = "log"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Activity log", "Who added, changed or deleted what. Newest first."));
+    var list = el("ul", { class: "hist", id: "logList" }, [el("li", {}, [el("span", { class: "note", text: "Loading…" })])]);
+    s.appendChild(list);
+    var q = db.collection("hh_log"); if (q.orderBy) q = q.orderBy("at", "desc").limit(200);
+    if (logUnsub) logUnsub();
+    logUnsub = q.onSnapshot(function (snap) {
+      if (mode !== "log" || !$("logList")) return;
+      var rows = snap.docs.map(function (d) { return d.data(); }).sort(function (a, b) { return (b.at || "") < (a.at || "") ? -1 : 1; });
+      var l = $("logList"); l.textContent = "";
+      if (!rows.length) l.appendChild(el("li", {}, [el("span", { class: "note", text: "Nothing yet. Changes from now on will show here." })]));
+      var lastDay = "";
+      rows.forEach(function (r) {
+        var d = new Date(r.at), day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        if (day !== lastDay) { l.appendChild(el("li", { class: "logday" }, [el("b", { text: day })])); lastDay = day; }
+        l.appendChild(el("li", { class: "logrow" }, [
+          el("div", {}, [el("div", {}, [el("b", { text: r.by || "Someone" }), " " + (r.action || "changed") + " " + (r.kind ? "the " + r.kind + " " : ""), r.kind ? el("b", { text: r.name ? "\u201C" + r.name + "\u201D" : "" }) : (r.name || "")]),
+            r.detail ? el("div", { class: "when", text: r.detail }) : null]),
+          el("span", { class: "when", text: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) })
+        ]));
+      });
+    }, function () { var l = $("logList"); if (l) { l.textContent = ""; l.appendChild(el("li", {}, [el("span", { class: "err", text: "Couldn't load the activity log." })])); } });
+  }
 
   // ---------- Trips ----------
   var PREP = ["Passports valid for 6+ months after return", "Travel insurance covers these dates", "EHIC / GHIC card packed", "Online check-in done", "Airport parking or transfer booked", "Currency or travel card sorted", "Someone to water plants / feed pets"];
@@ -815,12 +1003,12 @@ textarea { resize: vertical; min-height: 64px; }
     var ul = el("ul", { class: "checklist" });
     cl.forEach(function (c, ix) {
       var cb = el("input", { type: "checkbox", id: "cl" + ix }); cb.checked = !!c.done; cb.disabled = readOnly;
-      cb.addEventListener("change", function () { var n = cl.slice(); n[ix] = { text: c.text, done: cb.checked }; db.doc("hh_trips/" + t.id).update({ checklist: n, updatedAt: now() }).catch(writeFailed); });
+      cb.addEventListener("change", function () { var n = cl.slice(); n[ix] = { text: c.text, done: cb.checked }; db.doc("hh_trips/" + t.id).update({ checklist: n, updatedAt: now() }).then(function () { logAct(cb.checked ? "ticked off" : "unticked", "trip", t.name, c.text); }, writeFailed); });
       ul.appendChild(el("li", { class: c.done ? "done" : "" }, [el("label", { class: "check", for: "cl" + ix }, [cb, el("span", { text: c.text })])]));
     });
     var box = el("div", { class: "box" }, [el("h3", { text: "Before we go (" + cl.filter(function (c) { return c.done; }).length + " of " + cl.length + ")" }), ul]);
     if (!readOnly) {
-      box.appendChild(el("form", { class: "frow", onsubmit: function (e) { e.preventDefault(); var v = $("clNew").value.trim(); if (!v) return; db.doc("hh_trips/" + t.id).update({ checklist: cl.concat([{ text: v, done: false }]), updatedAt: now() }).then(function () { $("clNew").value = ""; }, writeFailed); } }, [
+      box.appendChild(el("form", { class: "frow", onsubmit: function (e) { e.preventDefault(); var v = $("clNew").value.trim(); if (!v) return; db.doc("hh_trips/" + t.id).update({ checklist: cl.concat([{ text: v, done: false }]), updatedAt: now() }).then(function () { logAct("added a to-do to", "trip", t.name, v); $("clNew").value = ""; }, writeFailed); } }, [
         el("input", { id: "clNew", autocomplete: "off", placeholder: "Add a to-do", "aria-label": "Add a to-do" }), el("button", { class: "btn", type: "submit", text: "Add", style: "flex:0 0 auto" })
       ]));
     }
@@ -882,13 +1070,75 @@ textarea { resize: vertical; min-height: 64px; }
     var body = { name: name, destination: $("tDest").value.trim(), travellers: $("tWho").value, start: start, end: end, flights: flights, stay: $("tStay").value.trim(), notes: $("tNotes").value.trim(), updatedAt: now() };
     $("tSave").disabled = true;
     var p;
-    if (t) p = db.doc("hh_trips/" + t.id).update(body).then(function () { toast("Trip saved"); openTrip(t.id); });
+    if (t) { var dt = diffText(t, body); p = db.doc("hh_trips/" + t.id).update(body).then(function () { if (dt) logAct("edited", "trip", body.name, dt); toast("Trip saved"); openTrip(t.id); }); }
     else {
       body.checklist = PREP.map(function (x) { return { text: x, done: false }; }); body.createdAt = now(); body.addedBy = me;
       var nid = db.collection("hh_trips").doc().id;
-      p = db.doc("hh_trips/" + nid).set(body).then(function () { toast("Trip added"); openTrip(nid); });
+      p = db.doc("hh_trips/" + nid).set(body).then(function () { logAct("added", "trip", body.name, fmt(body.start) + (body.end ? " to " + fmt(body.end) : "")); toast("Trip added"); openTrip(nid); });
     }
     p.catch(function (e) { var b = $("tSave"); if (b) b.disabled = false; writeFailed(e); });
+  }
+
+  // ---------- Notes ----------
+  function openNote(id) { openId = id; mode = "note"; openSheet(); renderNote(); $("sheet").scrollTop = 0; }
+  // Shows the text as written, with web addresses turned into links.
+  function linkify(text) {
+    var out = el("p", { class: "nbody" }), re = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/gi, last = 0, m;
+    text = String(text || "");
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var u = safeUrl(m[1]);
+      out.appendChild(u ? el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: m[1] }) : document.createTextNode(m[1]));
+      last = m.index + m[1].length;
+    }
+    if (last < text.length) out.appendChild(document.createTextNode(text.slice(last)));
+    return out;
+  }
+  function renderNote() {
+    var n = byId(notes, openId), s = $("sheet"); if (!n) { closeSheet(); return; }
+    s.textContent = "";
+    s.appendChild(head(n.title || "Untitled", n.updatedAt ? "Updated " + new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + (n.updatedBy ? " by " + n.updatedBy : "") : null));
+    s.appendChild(n.body ? linkify(n.body) : el("p", { class: "note", text: "No text yet." }));
+    if (!readOnly) {
+      var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+      del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_notes/" + n.id); });
+      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", text: "Edit note", onclick: function () { openNoteForm(n.id); } }), del]));
+    }
+  }
+  function openNoteForm(id) {
+    var n = id ? byId(notes, id) : null;
+    mode = "noteform"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head(n ? "Edit note" : "Add a note", n ? null : "Both of you will see it straight away."));
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveNote(n); } }, [
+      el("label", { for: "nTitle" }, ["Title", el("input", { id: "nTitle", required: "required", autocomplete: "off", placeholder: "e.g. Where the stopcock is" })]),
+      el("label", { for: "nBody" }, ["Note", el("textarea", { id: "nBody", style: "min-height:180px", placeholder: "Write anything. Web addresses become clickable links." })]),
+      el("div", { class: "hint", id: "nHint" }),
+      el("label", { class: "check", for: "nSensOk", id: "nSensWrap", hidden: "" }, [el("input", { type: "checkbox", id: "nSensOk" }), "It's only a reference number, not a card, bank or ID number. Save it anyway."]),
+      el("p", { class: "note", text: "Keep passwords, card numbers and bank details in your password manager, not here." }),
+      el("div", { class: "err", id: "nErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "nSave", text: n ? "Save note" : "Add note" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (n) openNote(n.id); else closeSheet(); } })])
+    ]));
+    $("nTitle").value = n ? n.title || "" : ""; $("nBody").value = n ? n.body || "" : "";
+    function sensChk() { var hit = looksSensitive($("nBody").value) || looksSensitive($("nTitle").value); $("nHint").textContent = hit ? SENS_MSG : ""; $("nSensWrap").hidden = !hit; if (!hit) $("nSensOk").checked = false; }
+    ["nTitle", "nBody"].forEach(function (f) { $(f).addEventListener("input", sensChk); }); sensChk();
+    s.scrollTop = 0; if (!n) setTimeout(function () { try { $("nTitle").focus(); } catch (e) {} }, 50);
+  }
+  function saveNote(n) {
+    var err = $("nErr"); err.textContent = "";
+    var title = $("nTitle").value.trim(), body = $("nBody").value.replace(/\s+$/, "");
+    if (!title) { err.textContent = "Give the note a title."; return; }
+    if ((looksSensitive(title) || looksSensitive(body)) && !$("nSensOk").checked) { err.textContent = SENS_MSG + " Remove it, or tick the box above to save anyway."; return; }
+    var doc = { title: title, body: body, updatedAt: now(), updatedBy: me };
+    $("nSave").disabled = true;
+    var p;
+    if (n) { var dt = diffText(n, doc); p = db.doc("hh_notes/" + n.id).update(doc).then(function () { if (dt) logAct("edited", "note", title, dt); toast("Note saved"); openNote(n.id); }); }
+    else {
+      doc.createdAt = now(); doc.addedBy = me;
+      var nid = db.collection("hh_notes").doc().id;
+      p = db.doc("hh_notes/" + nid).set(doc).then(function () { logAct("added", "note", title); toast("Note added"); openNote(nid); });
+    }
+    p.catch(function (e) { var b = $("nSave"); if (b) b.disabled = false; writeFailed(e); });
   }
 
   // ---------- Settings ----------
@@ -913,13 +1163,14 @@ textarea { resize: vertical; min-height: 64px; }
         el("div", { class: "frow" }, [el("label", { for: "sP1" }, ["First person", el("input", { id: "sP1", autocomplete: "off" })]), el("label", { for: "sP2" }, ["Second person", el("input", { id: "sP2", autocomplete: "off" })])]),
         el("div", { class: "frow" }, [el("label", { for: "sCur" }, ["Currency", cur]), el("label", { for: "sRem" }, ["Default reminder (days before)", el("input", { id: "sRem", type: "number", min: "0", max: "400", inputmode: "numeric" })])])
       ]),
+      el("div", { class: "box" }, [el("h3", { text: "Activity log" }), el("p", { class: "note", text: "See who added, changed, ticked or deleted what, and when." }), el("button", { class: "btn", type: "button", text: "Open activity log", onclick: openLog })]),
       el("div", { class: "box" }, [el("h3", { text: "Theme" }), grid, el("p", { class: "note", text: "On this device only, so you can each pick your own." })]),
       el("div", { class: "box" }, [
         el("h3", { text: "Backup" }),
         el("p", { class: "note", text: "Copies everything as text you can paste into a note or file for safekeeping." }),
         el("button", { class: "btn", type: "button", text: "Copy all data", onclick: function () {
-          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips }, null, 2);
-          try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items and " + trips.length + " trips"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
+          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes, todos: todos }, null, 2);
+          try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items, " + trips.length + " trips and " + notes.length + " notes"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
         } }),
         el("label", { for: "sImport" }, ["Bring in a backup", el("textarea", { id: "sImport", placeholder: "Paste the text from Copy all data here", style: "min-height:90px" })]),
         el("div", { class: "err", id: "sImpErr", role: "alert" }),
@@ -933,15 +1184,17 @@ textarea { resize: vertical; min-height: 64px; }
   function importBackup() {
     var err = $("sImpErr"), btn = $("sImpBtn"); err.textContent = "";
     var data; try { data = JSON.parse($("sImport").value); } catch (e) { err.textContent = "That isn't a backup. Paste the whole text from Copy all data."; return; }
-    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [];
-    if (!its.length && !trs.length) { err.textContent = "That backup has no items or trips in it."; return; }
+    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [], tds = Array.isArray(data && data.todos) ? data.todos : [];
+    if (!its.length && !trs.length && !nts.length && !tds.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
     function clean(o) { var b = {}; Object.keys(o || {}).forEach(function (k) { if (k !== "id") b[k] = o[k]; }); return b; }
     function okId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null; }
     btn.disabled = true; btn.textContent = "Adding\u2026";
     var chain = Promise.resolve();
     its.forEach(function (o) { var id = okId(o.id) || db.collection("hh_items").doc().id; chain = chain.then(function () { return db.doc("hh_items/" + id).set(clean(o)); }); });
     trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
-    chain.then(function () { toast("Added " + its.length + " items and " + trs.length + " trips"); closeSheet(); },
+    tds.forEach(function (o) { var id = okId(o.id) || db.collection("hh_todos").doc().id; chain = chain.then(function () { return db.doc("hh_todos/" + id).set(clean(o)); }); });
+    nts.forEach(function (o) { var id = okId(o.id) || db.collection("hh_notes").doc().id; chain = chain.then(function () { return db.doc("hh_notes/" + id).set(clean(o)); }); });
+    chain.then(function () { logAct("brought in a backup:", "", its.length + " items, " + trs.length + " trips, " + nts.length + " notes, " + tds.length + " to-dos"); toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
       function (e) { btn.disabled = false; btn.textContent = "Add from backup"; writeFailed(e); });
   }
   function saveSettings() {
@@ -955,7 +1208,7 @@ textarea { resize: vertical; min-height: 64px; }
       items.forEach(function (i) { ren.forEach(function (x) { if (i.owner === x[0]) chain = chain.then(function () { return db.doc("hh_items/" + i.id).update({ owner: x[1] }); }); }); });
       trips.forEach(function (t) { ren.forEach(function (x) { if (t.travellers === x[0]) chain = chain.then(function () { return db.doc("hh_trips/" + t.id).update({ travellers: x[1] }); }); }); });
       if (whoFilter !== "all" && whoFilter !== "Shared") whoFilter = "all";
-      return chain.then(function () { toast("Settings saved"); closeSheet(); });
+      return chain.then(function () { logAct("changed", "", "settings"); toast("Settings saved"); closeSheet(); });
     }).catch(writeFailed);
   }
 
@@ -1016,10 +1269,12 @@ textarea { resize: vertical; min-height: 64px; }
     function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.links = Array.isArray(o.links) ? o.links.filter(function (l) { return l && typeof l.url === "string"; }) : []; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
     unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
     unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
+    unsubs.push(db.collection("hh_todos").onSnapshot(function (snap) { todos = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
+    unsubs.push(db.collection("hh_notes").onSnapshot(function (snap) { notes = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
     function failed(e) { clearTimeout(timer); loaded = true; if (e && e.code === "permission-denied") showNotAllowed(); else setStatus("Couldn't load your data. Reload the page to try again."); render(); }
   }
-  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; loaded = false; }
+  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; todos = []; loaded = false; }
   function showApp(on) { $("app").hidden = !on; $("signIn").hidden = on; }
   var auth = null;
   function showNotAllowed() {
