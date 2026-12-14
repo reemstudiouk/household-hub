@@ -339,7 +339,7 @@ textarea { resize: vertical; min-height: 64px; }
   // ---------- Reference data ----------
   var CATS = [
     ["Insurance", "#2f62c9", "\u{1F6E1}\uFE0F"], ["Energy", "#d47b0f", "\u26A1"], ["Water", "#1389a8", "\u{1F4A7}"], ["Council tax", "#6b55cf", "\u{1F3DB}\uFE0F"], ["Broadband", "#0f8574", "\u{1F4F6}"],
-    ["Mobile", "#cf2f6a", "\u{1F4F1}"], ["Tax", "#b33d2c", "\u{1F9FE}"], ["Car", "#4a5568", "\u{1F697}"], ["Identity", "#86622d", "\u{1FAAA}"], ["Home", "#2d8040", "\u{1F3E0}"],
+    ["Mobile", "#cf2f6a", "\u{1F4F1}"], ["Tax", "#b33d2c", "\u{1F9FE}"], ["Car", "#4a5568", "\u{1F697}"], ["Identity", "#86622d", "\u{1FAAA}"], ["Home", "#2d8040", "\u{1F3E0}"], ["Mortgage & loans", "#1f5f7a", "\u{1F3E6}"],
     ["Maintenance", "#b4521f", "\u{1F527}"], ["Subscriptions", "#9532ad", "\u{1F501}"], ["TV licence", "#38609c", "\u{1F4FA}"], ["Other", "#6b6e7b", "\u{1F4CC}"]
   ];
   function catRow(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i]; return CATS[CATS.length - 1]; }
@@ -641,7 +641,7 @@ textarea { resize: vertical; min-height: 64px; }
     s.appendChild(head("Add to the hub"));
     function opt(t, d, fn) { return el("button", { type: "button", onclick: fn }, [el("span", {}, [el("b", { text: t }), el("span", { text: d })])]); }
     s.appendChild(el("div", { class: "choose" }, [
-      opt("Bill, renewal or contract", "Insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
+      opt("Bill, renewal or contract", "Mortgage, insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
       opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
