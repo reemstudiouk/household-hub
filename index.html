@@ -167,6 +167,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     <div class="lab"><span>Trips</span><button type="button" id="seeTrips">All trips</button></div>
     <div class="trips" id="homeTrips"></div>
     <p class="note" id="homeTripsEmpty" hidden>No trips planned. Add one from the Add button.</p>
+    <div class="lab"><span>Savings</span><button type="button" id="seeSav">All savings</button></div>
+    <div class="trips" id="homeSav"></div>
+    <p class="note" id="homeSavEmpty" hidden>No fixed deposits yet. Add one from the Add button.</p>
     <div class="lab"><span>Running costs</span></div>
     <div class="costs" id="costs"></div>
   </main>
@@ -207,6 +210,25 @@ details.donebox .rows { margin-top: 10px; }
 .trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
 .trip.past { opacity: .65; }
 </style>
+<style>
+.savsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.savsum .stat { align-items: flex-start; text-align: left; padding: 12px 14px; }
+.sav-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.sav-amt { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.sav-rate { background: var(--ok-bg); color: var(--ok); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.int-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.int-form input { background: var(--surface); }
+.int-form .wide { grid-column: 1 / -1; }
+</style>
+  <main id="savPage" class="page" hidden>
+    <div class="top"><h2>Savings</h2><button class="btn primary" id="addSav" type="button">Add deposit</button></div>
+    <div class="savsum" id="savSum"></div>
+    <div class="seg" id="savWho" role="group" aria-label="Whose"></div>
+    <div class="trips" id="savList"></div>
+    <p class="note" id="savEmpty" hidden>No fixed deposits yet. Add one to keep track of rates and when each one matures.</p>
+    <details class="donebox" id="savPastBox" hidden><summary id="savPastSum"></summary><div class="trips" id="savPastList" style="margin-top:10px"></div></details>
+  </main>
+
   <main id="tripsPage" class="page" hidden>
     <div class="top"><h2>Trips</h2><button class="btn primary" id="addTrip" type="button">Add trip</button></div>
     <div class="trips" id="tripList"></div>
@@ -340,7 +362,7 @@ textarea { resize: vertical; min-height: 64px; }
 <script>
 (function () {
   "use strict";
-  var db = null, items = [], trips = [], notes = [], todos = [], noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
+  var db = null, items = [], trips = [], notes = [], todos = [], savings = [], savWho = "all", noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
   var settings = { people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 };
   var page = "home", kindFilter = "all", whoFilter = "all", query = "", sortBy = "due";
   try { sortBy = localStorage.getItem("hh-sort") || "due"; } catch (e) {}
@@ -508,6 +530,9 @@ textarea { resize: vertical; min-height: 64px; }
     // Open to-dos with a due date count too; an overdue to-do counts as overdue.
     var tdue = todos.filter(function (t) { return !t.done && t.due; });
     tdue.forEach(function (t) { var d = daysUntil(t.due); if (d < 0) overN++; if (d <= 7) weekN++; if (d <= 30) month.push({ todo: t }); });
+    // Fixed deposits count on the date they mature; one past its end date and not yet renewed or closed counts as overdue.
+    var sdue = savings.filter(function (x) { return savActive(x) && x.end; });
+    sdue.forEach(function (x) { var d = daysUntil(x.end); if (d < 0) overN++; if (d <= 7) weekN++; if (d <= 30) month.push({ sav: x }); });
     var sm = $("summary"); sm.textContent = "";
     if (loaded && db) {
       function go() { $("upcoming").scrollIntoView({ behavior: "smooth" }); }
@@ -519,19 +544,20 @@ textarea { resize: vertical; min-height: 64px; }
       ev.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
       trips.forEach(function (t) { if (t.start) (byDay[t.start] = byDay[t.start] || []).push({ trip: t }); });
       tdue.forEach(function (t) { (byDay[t.due] = byDay[t.due] || []).push({ todo: t }); });
+      sdue.forEach(function (x) { (byDay[x.end] = byDay[x.end] || []).push({ sav: x }); });
       var strip = el("div", { class: "strip", role: "group", "aria-label": "The next 31 days" });
       for (var k = 0; k <= 30; k++) {
         var dt = new Date(); dt.setDate(dt.getDate() + k);
         var key = ymd(dt), on = byDay[key] || [];
         var dots = el("span", { class: "dots" });
-        on.slice(0, 3).forEach(function (e) { var i = el("i"); i.style.background = e.trip ? "var(--sky)" : e.todo ? "#3fb27f" : catColor(e.i.category); dots.appendChild(i); });
-        var names = on.map(function (e) { return e.trip ? (e.trip.name || "Trip") : e.todo ? e.todo.text : e.i.name; }).join(", ");
+        on.slice(0, 3).forEach(function (e) { var i = el("i"); i.style.background = e.trip ? "var(--sky)" : e.todo ? "#3fb27f" : e.sav ? "#c9a227" : catColor(e.i.category); dots.appendChild(i); });
+        var names = on.map(function (e) { return e.trip ? (e.trip.name || "Trip") : e.todo ? e.todo.text : e.sav ? savTitle(e.sav) + " matures" : e.i.name; }).join(", ");
         var btn = el("button", { type: "button", class: "day" + (k === 0 ? " today" : k <= 7 ? " wk" : ""),
           "aria-label": dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + (names ? ": " + names : ", nothing due"),
           title: names || null }, [
           el("span", { class: "wd", text: k === 0 ? "Today" : dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2) }),
           el("span", { class: "dn", text: String(dt.getDate()) }), dots ]);
-        if (on.length) (function (first) { btn.addEventListener("click", function () { if (first.trip) openTrip(first.trip.id); else if (first.todo) openTodo(first.todo.id); else openItem(first.i.id); }); })(on[0]); else btn.disabled = true;
+        if (on.length) (function (first) { btn.addEventListener("click", function () { if (first.trip) openTrip(first.trip.id); else if (first.todo) openTodo(first.todo.id); else if (first.sav) openSav(first.sav.id); else openItem(first.i.id); }); })(on[0]); else btn.disabled = true;
         strip.appendChild(btn);
       }
       sm.appendChild(strip);
@@ -541,6 +567,7 @@ textarea { resize: vertical; min-height: 64px; }
     var up = ev.filter(function (e) { return daysUntil(e.date) <= 60; }).map(function (e) { return { d: e.date, row: itemRow(e.i, e) }; });
     trips.forEach(function (t) { var d = daysUntil(t.start); if (d !== null && d >= 0 && d <= 60) up.push({ d: t.start, row: tripRowSmall(t) }); });
     tdue.forEach(function (t) { if (daysUntil(t.due) <= 60) up.push({ d: t.due, row: todoRowHome(t) }); });
+    sdue.forEach(function (x) { if (daysUntil(x.end) <= 60) up.push({ d: x.end, row: savRowHome(x) }); });
     up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     var ul = $("upcoming"); ul.textContent = "";
     [["This week", -99999, 7], ["Later this month", 8, 30], ["In the next two months", 31, 60]].forEach(function (g) {
@@ -649,6 +676,265 @@ textarea { resize: vertical; min-height: 64px; }
     $("addNote").hidden = readOnly;
   }
 
+  // ---------- Savings (fixed deposits) ----------
+  var SAV_ICON = "\u{1F4B0}";
+  var DEP_FREQ = [["oneoff", "One-off lump sum"], ["monthly", "Monthly deposits (regular saver)"]];
+  var INT_PAID = [["maturity", "At maturity"], ["monthly", "Monthly"], ["quarterly", "Quarterly"], ["yearly", "Yearly"]];
+  var ON_MAT = [["decide", "Not decided yet"], ["renew", "Auto-renews"], ["payout", "Pays out to current account"], ["easy", "Moves to easy-access account"]];
+  function savActive(x) { return !x.status || x.status === "active"; }
+  function savTitle(x) { return (x.bank || "Deposit") + (x.accountName ? " " + x.accountName : ""); }
+  function pct(r) { return (Math.round(Number(r) * 100) / 100).toString().replace(/\.?0+$/, "") + "%"; }
+  function termText(m) { m = Number(m) || 0; if (!m) return ""; if (m % 12 === 0) return m / 12 + (m === 12 ? " year" : " years"); return m + (m === 1 ? " month" : " months"); }
+  function monthsBetween(a, b) { var x = parse(a), y = parse(b); return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()); }
+  // How much has gone in by now: the lump sum, or each monthly deposit made so far (up to the end date).
+  function savDeposited(x) {
+    if (x.depositFreq !== "monthly") return x.amountP || 0;
+    if (!x.start) return 0;
+    var lim = x.end && x.end < today() ? x.end : today();
+    var n = Math.max(0, monthsBetween(x.start, lim) + (parse(lim).getDate() >= parse(x.start).getDate() ? 1 : 0));
+    var term = Number(x.termMonths) || (x.end ? monthsBetween(x.start, x.end) : 0); if (term) n = Math.min(n, term);
+    return n * (x.amountP || 0);
+  }
+  // A rough estimate of interest over the whole term, before tax. Simple interest; monthly savers use the average balance.
+  function savExpected(x) {
+    var r = Number(x.rate) / 100, m = Number(x.termMonths) || (x.start && x.end ? monthsBetween(x.start, x.end) : 0);
+    if (!r || !m || !x.amountP) return 0;
+    if (x.depositFreq === "monthly") return Math.round(x.amountP * r / 12 * m * (m + 1) / 2);
+    return Math.round(x.amountP * r * m / 12);
+  }
+  function savReceived(x) { return (x.interest || []).reduce(function (s, r) { return s + (Number(r.amountP) || 0); }, 0); }
+  // UK tax year: 6 April to 5 April.
+  function taxYear(d) { var t = d ? parse(d) : new Date(), y = t.getFullYear(); var start = new Date(y, 3, 6); if (t < start) y--; return { from: ymd(new Date(y, 3, 6)), to: ymd(new Date(y + 1, 3, 5)), label: y + "/" + String((y + 1) % 100).padStart(2, "0") }; }
+  function savRowHome(x) {
+    var d = daysUntil(x.end), u = d <= 7 ? "bad" : d <= (x.remindDays != null ? Number(x.remindDays) : 30) ? "warn" : "ok";
+    var meta = [el("span", { class: "cat" }, [el("span", { class: "ci", "aria-hidden": "true", text: SAV_ICON }), el("span", { text: "Matures" })])];
+    if (x.rate) meta.push(el("span", { text: "· " + pct(x.rate) }));
+    meta.push(el("span", { text: "· " + who(x.owner) }));
+    return el("button", { type: "button", class: "row" + (u === "bad" ? " urgent" : u === "warn" ? " soon" : ""), "aria-label": savTitle(x) + " matures " + fmt(x.end), onclick: function () { openSav(x.id); } }, [
+      tile(x.end),
+      el("span", { class: "rmain" }, [el("span", { class: "rname", text: savTitle(x) }), el("span", { class: "rmeta" }, meta)]),
+      el("span", { class: "rright" }, [x.amountP ? el("span", { class: "ramt num", text: money(savDeposited(x)) }) : null, el("span", { class: "dl " + (u === "ok" ? "" : u), text: d < 0 ? "Matured" : dlText(d) })])
+    ]);
+  }
+  function savCard(x) {
+    var act = savActive(x), d = x.end ? daysUntil(x.end) : null, got = savReceived(x);
+    var tot = x.start && x.end ? Math.max(1, daysUntil(x.end) - daysUntil(x.start)) : 0, done = tot ? Math.min(1, Math.max(0, -daysUntil(x.start) / tot)) : 0;
+    var bar = el("i"); bar.style.width = (done * 100) + "%";
+    var cd = !act ? el("div", { class: "trip-cd" }, [el("span", { text: x.status === "renewed" ? "Renewed" : "Closed" })])
+      : d === null ? el("div", { class: "trip-cd" }, [el("span", { text: "No end date" })])
+      : d < 0 ? el("div", { class: "trip-cd" }, [el("b", { text: "Matured" }), el("span", { text: "renew or move it" })])
+      : el("div", { class: "trip-cd" }, [el("b", { class: "num", text: String(d) }), el("span", { text: d === 1 ? "day left" : "days left" })]);
+    return el("button", { type: "button", class: "trip" + (act ? "" : " past"), onclick: function () { openSav(x.id); } }, [
+      el("div", { class: "trip-top" }, [el("div", {}, [
+        el("div", { class: "trip-name" }, [el("span", { class: "ci", "aria-hidden": "true", text: SAV_ICON + " " }), savTitle(x)]),
+        el("div", { class: "note", text: [x.amountP ? money(x.amountP) + (x.depositFreq === "monthly" ? " a month" : "") : "", x.rate ? pct(x.rate) : "", termText(x.termMonths)].filter(Boolean).join(" · ") }),
+        el("div", { class: "note", text: (x.end ? (act ? (d >= 0 ? "Matures " : "Matured ") : "Ended ") + fmt(x.end) : "") + " · " + who(x.owner) + (got ? " · " + money(got) + " interest so far" : "") })
+      ]), cd]),
+      act && tot ? el("div", { class: "pbar", "aria-hidden": "true" }, [bar]) : null
+    ]);
+  }
+  function renderSavings() {
+    var act = savings.filter(savActive).sort(function (a, b) { return (a.end || "9") < (b.end || "9") ? -1 : 1; });
+    var hs = $("homeSav"); hs.textContent = ""; act.slice(0, 2).forEach(function (x) { hs.appendChild(savCard(x)); });
+    hs.hidden = !act.length; $("homeSavEmpty").hidden = !(loaded && !act.length);
+    var wc = $("savWho"); wc.textContent = "";
+    ["all"].concat(settings.people, ["Shared"]).forEach(function (o) { wc.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(savWho === o), text: o === "all" ? "Everyone" : o, onclick: function () { savWho = o; renderSavings(); } })); });
+    function mine(x) { return savWho === "all" || who(x.owner) === savWho; }
+    var vis = act.filter(mine), past = savings.filter(function (x) { return !savActive(x) && mine(x); }).sort(function (a, b) { return (b.end || "") < (a.end || "") ? -1 : 1; });
+    var l = $("savList"); l.textContent = ""; vis.forEach(function (x) { l.appendChild(savCard(x)); });
+    $("savEmpty").hidden = !(loaded && !vis.length);
+    $("savPastBox").hidden = !past.length; $("savPastSum").textContent = "Closed and renewed (" + past.length + ")";
+    var pl = $("savPastList"); pl.textContent = ""; past.forEach(function (x) { pl.appendChild(savCard(x)); });
+    var held = vis.reduce(function (s, x) { return s + savDeposited(x); }, 0);
+    var wr = held ? vis.reduce(function (s, x) { return s + savDeposited(x) * (Number(x.rate) || 0); }, 0) / held : 0;
+    var ty = taxYear(), tyInt = 0;
+    savings.filter(mine).forEach(function (x) { (x.interest || []).forEach(function (r) { if (r.date >= ty.from && r.date <= ty.to) tyInt += Number(r.amountP) || 0; }); });
+    var ss = $("savSum"); ss.textContent = "";
+    function st(v, lab) { ss.appendChild(el("div", { class: "stat" }, [el("span", { class: "stat-val num", text: v }), el("span", { class: "stat-lab", text: lab })])); }
+    if (loaded && savings.length) {
+      st(money(held), "In " + vis.length + " active " + (vis.length === 1 ? "deposit" : "deposits"));
+      st(wr ? pct(wr) : "–", "Average rate");
+      st(money(tyInt), "Interest received " + ty.label + " tax year");
+    }
+    ss.hidden = !(loaded && savings.length);
+    $("addSav").hidden = readOnly;
+  }
+
+  function openSav(id) { openId = id; mode = "sav"; openSheet(); renderSav(); $("sheet").scrollTop = 0; }
+  function renderSav() {
+    var x = byId(savings, openId), s = $("sheet"); if (!x) { closeSheet(); return; }
+    var keep = { d: $("iDate") ? $("iDate").value : "", a: $("iAmt") ? $("iAmt").value : "", n: $("iNote") ? $("iNote").value : "" };
+    s.textContent = "";
+    var act = savActive(x), d = x.end ? daysUntil(x.end) : null;
+    s.appendChild(head(savTitle(x), SAV_ICON + " Fixed deposit · " + who(x.owner) + (act ? "" : x.status === "renewed" ? " · renewed" : " · closed")));
+    var hc = el("div", { class: "hero-card" }); hc.style.background = "linear-gradient(140deg,#1f5f7a, color-mix(in srgb,#1f5f7a 60%, #000))";
+    hc.appendChild(el("div", { class: "hc-top" }, [
+      el("div", {}, [el("div", { class: "hc-amt num", text: x.amountP ? money(x.amountP) : "No amount" }), el("div", { class: "hc-sub", text: x.depositFreq === "monthly" ? "a month · about " + money(savDeposited(x)) + " paid in so far" : "deposited" })]),
+      x.rate ? el("span", { class: "hc-amt", style: "font-size:1.5rem", text: pct(x.rate) }) : null
+    ]));
+    hc.appendChild(el("div", { class: "hc-foot" }, [el("span", { class: "hc-due", text: x.end ? (act ? (d < 0 ? "Matured " : "Matures ") : "Ended ") + fmt(x.end) + (act && d !== null ? " (" + (d < 0 ? "renew or move it" : dlText(d)) + ")" : "") : "No end date" }), el("span", { class: "hc-sub", text: termText(x.termMonths) })]));
+    s.appendChild(hc);
+    if (act && d !== null && d < 0) s.appendChild(el("div", { class: "banner" }, [el("span", { text: "This deposit has matured. Renew it, or mark it closed once the money has moved." })]));
+    var kv = el("dl", { class: "kv" });
+    function kvr(k, v) { if (!v) return; kv.appendChild(el("dt", { text: k })); kv.appendChild(el("dd", {}, [el("span", { text: v })])); }
+    kvr("Bank", x.bank); kvr("Account name", x.accountName); kvr("Whose", who(x.owner));
+    kvr("Deposits", labelOf(DEP_FREQ, x.depositFreq) || "One-off lump sum");
+    kvr("Interest rate", x.rate ? pct(x.rate) + " a year" + (x.rateNote ? " (" + x.rateNote + ")" : "") : "");
+    kvr("Term", termText(x.termMonths));
+    kvr("Start date", x.start ? fmt(x.start) : ""); kvr("End date", x.end ? fmt(x.end) : "");
+    kvr("Interest paid", labelOf(INT_PAID, x.intPaid));
+    kvr("At maturity", labelOf(ON_MAT, x.onMaturity));
+    var ex = savExpected(x); kvr("Expected interest", ex ? "about " + money(ex) + " over the term (rough estimate, before tax)" : "");
+    kvr("Interest received", money(savReceived(x)));
+    kvr("Reminder", (x.remindDays != null ? x.remindDays : 30) + " days before it matures");
+    kvr("Notes", x.notes);
+    s.appendChild(kv);
+    var links = (x.links || []).filter(function (l) { return safeUrl(l.url); });
+    if (links.length) {
+      var lb = el("div", { class: "links" }, [el("h3", { text: "Links" })]);
+      links.forEach(function (l) { var u = safeUrl(l.url); lb.appendChild(el("a", { class: "link", href: u, target: "_blank", rel: "noopener noreferrer" }, [el("span", { class: "lt" }, [el("b", { text: linkLabel({ label: l.label, url: u }) }), el("small", { text: u.replace(/^https?:\/\//, "").replace(/\/$/, "") })]), el("span", { "aria-hidden": "true", text: "↗" })])); });
+      s.appendChild(lb);
+    }
+    // Interest records
+    var recs = (x.interest || []).map(function (r, ix) { return { r: r, ix: ix }; }).sort(function (a, b) { return a.r.date < b.r.date ? 1 : -1; });
+    var box = el("div", { class: "box" }, [el("h3", { text: "Interest received (" + money(savReceived(x)) + ")" })]);
+    var hl = el("ul", { class: "hist" });
+    recs.forEach(function (o) {
+      var rm = el("button", { class: "x", type: "button", "aria-label": "Remove this record", text: "✕" });
+      rm.addEventListener("click", function () {
+        if (rm.getAttribute("data-armed") !== "1") { rm.setAttribute("data-armed", "1"); rm.textContent = "Remove?"; rm.style.width = "auto"; setTimeout(function () { rm.removeAttribute("data-armed"); rm.textContent = "✕"; rm.style.width = ""; }, 4000); return; }
+        var n = (x.interest || []).slice(); n.splice(o.ix, 1);
+        db.doc("hh_savings/" + x.id).update({ interest: n, updatedAt: now() }).then(function () { logAct("removed an interest record from", "deposit", savTitle(x), money(o.r.amountP) + " on " + fmt(o.r.date)); }, writeFailed);
+      });
+      hl.appendChild(el("li", {}, [el("span", {}, [el("span", { text: fmt(o.r.date) }), o.r.note ? el("div", { class: "when", text: o.r.note }) : null]), el("span", { style: "display:flex;gap:6px;align-items:center" }, [el("b", { class: "num", text: money(o.r.amountP) }), readOnly ? null : rm])]));
+    });
+    if (!recs.length) hl.appendChild(el("li", {}, [el("span", { class: "note", text: "No interest recorded yet." })]));
+    box.appendChild(hl);
+    if (!readOnly) {
+      box.appendChild(el("form", { class: "int-form", onsubmit: function (e) {
+        e.preventDefault(); var err = $("iErr"); err.textContent = "";
+        var a = toPence($("iAmt").value), dt = $("iDate").value;
+        if (!dt) { err.textContent = "Add the date it was paid."; return; }
+        if (!isFinite(a) || a <= 0) { err.textContent = "Enter the amount, like 125.40."; return; }
+        var rec = { date: dt, amountP: a, note: $("iNote").value.trim(), by: me, at: now() };
+        db.doc("hh_savings/" + x.id).update({ interest: (x.interest || []).concat([rec]), updatedAt: now() }).then(function () {
+          logAct("recorded interest on", "deposit", savTitle(x), money(a) + " paid " + fmt(dt)); $("iAmt").value = ""; $("iNote").value = ""; toast("Interest recorded"); }, writeFailed);
+      } }, [
+        el("label", { for: "iDate" }, ["Date paid", el("input", { id: "iDate", type: "date" })]),
+        el("label", { for: "iAmt" }, ["Amount", el("input", { id: "iAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })]),
+        el("label", { for: "iNote", class: "wide" }, ["Note (optional)", el("input", { id: "iNote", autocomplete: "off", placeholder: "e.g. paid into joint account" })]),
+        el("div", { class: "err wide", id: "iErr", role: "alert" }),
+        el("button", { class: "btn wide", type: "submit", text: "Add interest record" })
+      ]));
+    }
+    s.appendChild(box);
+    if ($("iDate")) { $("iDate").value = keep.d || today(); $("iAmt").value = keep.a; $("iNote").value = keep.n; }
+    if (!readOnly) {
+      var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+      del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_savings/" + x.id); });
+      var btns = [el("button", { class: "btn primary", type: "button", text: "Edit details", onclick: function () { openSavForm(x.id); } })];
+      if (act) {
+        btns.push(el("button", { class: "btn", type: "button", text: "Renew", onclick: function () { openSavForm(null, x); } }));
+        btns.push(el("button", { class: "btn", type: "button", text: "Mark as closed", onclick: function () {
+          db.doc("hh_savings/" + x.id).update({ status: "closed", closedAt: now(), updatedAt: now() }).then(function () { logAct("closed", "deposit", savTitle(x)); toast("Marked as closed"); }, writeFailed); } }));
+      } else {
+        btns.push(el("button", { class: "btn", type: "button", text: "Reopen", onclick: function () {
+          db.doc("hh_savings/" + x.id).update({ status: "active", updatedAt: now() }).then(function () { logAct("reopened", "deposit", savTitle(x)); toast("Reopened"); }, writeFailed); } }));
+      }
+      btns.push(del);
+      s.appendChild(el("div", { class: "actions" }, btns));
+    }
+  }
+
+  // from = an existing deposit being renewed: the form starts from its details, and saving marks it as renewed.
+  function openSavForm(id, from) {
+    var x = id ? byId(savings, id) : null;
+    mode = "savform"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head(x ? "Edit deposit" : from ? "Renew deposit" : "Add a fixed deposit", from ? "Starts when " + savTitle(from) + " ends. Check the new rate." : x ? null : "Both of you will see it straight away."));
+    var whoSel = opts(el("select", { id: "sWho" }), ["Shared"].concat(settings.people).map(function (p) { return [p, p]; }));
+    var linkBox = el("div", { class: "page", style: "gap:8px", id: "sLinks" });
+    function linkRow(l) {
+      l = l || {};
+      var r = el("div", { class: "lrow" }, [el("input", { "data-k": "label", placeholder: "Label (optional)", "aria-label": "Link label", autocomplete: "off" }), el("input", { "data-k": "url", class: "u", placeholder: "https://…", "aria-label": "Web address", type: "text", inputmode: "url", autocapitalize: "off", spellcheck: "false", autocomplete: "off" })]);
+      r.appendChild(el("button", { class: "x", type: "button", "aria-label": "Remove link", text: "✕", onclick: function () { r.remove(); } }));
+      r.children[0].value = l.label || ""; r.children[1].value = l.url || ""; return r;
+    }
+    var v = x || from || {};
+    ((v.links && v.links.length) ? v.links : [{}]).forEach(function (l) { linkBox.appendChild(linkRow(l)); });
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveSav(x, from); } }, [
+      el("div", { class: "frow" }, [el("label", { for: "sBank" }, ["Bank", el("input", { id: "sBank", required: "required", autocomplete: "off", placeholder: "e.g. Nationwide" })]), el("label", { for: "sAcc" }, ["Account name", el("input", { id: "sAcc", autocomplete: "off", placeholder: "e.g. 1 Year Fixed Rate Bond" })])]),
+      el("div", { class: "frow" }, [el("label", { for: "sFreq" }, ["Deposits", opts(el("select", { id: "sFreq" }), DEP_FREQ)]), el("label", { for: "sAmt" }, [el("span", { id: "sAmtTxt", text: "Amount deposited" }), el("input", { id: "sAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })])]),
+      el("div", { class: "frow" }, [el("label", { for: "sRate" }, ["Interest rate (% a year)", el("input", { id: "sRate", inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 4.25" })]), el("label", { for: "sRateNote" }, ["Rate type (optional)", el("input", { id: "sRateNote", autocomplete: "off", placeholder: "e.g. AER, gross, fixed" })])]),
+      el("div", { class: "frow" }, [el("label", { for: "sTerm" }, ["Term", opts(el("select", { id: "sTerm" }), [["", "Choose"], ["1", "1 month"], ["3", "3 months"], ["6", "6 months"], ["9", "9 months"], ["12", "1 year"], ["18", "18 months"], ["24", "2 years"], ["36", "3 years"], ["48", "4 years"], ["60", "5 years"], ["custom", "Other (set the end date)"]])]), el("label", { for: "sWho" }, ["Whose", whoSel])]),
+      el("div", { class: "frow" }, [el("label", { for: "sStart" }, ["Start date", el("input", { id: "sStart", type: "date" })]), el("label", { for: "sEnd" }, ["End (maturity) date", el("input", { id: "sEnd", type: "date" })])]),
+      el("p", { class: "note", id: "sEndNote" }),
+      el("div", { class: "frow" }, [el("label", { for: "sPaid" }, ["Interest paid", opts(el("select", { id: "sPaid" }), INT_PAID)]), el("label", { for: "sMat" }, ["At maturity", opts(el("select", { id: "sMat" }), ON_MAT)])]),
+      el("label", { for: "sRem" }, ["Remind us (days before it matures)", el("input", { id: "sRem", type: "number", min: "0", max: "400", inputmode: "numeric" })]),
+      el("div", { class: "page", style: "gap:8px" }, [el("span", { class: "note", style: "font-weight:500", text: "Links (optional): the bank's login or product page" }), linkBox,
+        el("button", { class: "mini", type: "button", text: "Add another link", style: "align-self:flex-start", onclick: function () { linkBox.appendChild(linkRow()); } })]),
+      el("label", { for: "sNotes" }, ["Notes (optional)", el("textarea", { id: "sNotes", placeholder: "e.g. no withdrawals allowed; compare rates a month before it ends" })]),
+      el("div", { class: "hint", id: "sHint" }),
+      el("p", { class: "note", text: "Don't put account numbers, sort codes or passwords here. Keep those in your password manager." }),
+      el("div", { class: "err", id: "sErr2", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "sSave", text: x ? "Save changes" : from ? "Save new deposit" : "Add deposit" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (x) openSav(x.id); else if (from) openSav(from.id); else closeSheet(); } })])
+    ]));
+    $("sBank").value = v.bank || ""; $("sAcc").value = v.accountName || ""; $("sFreq").value = v.depositFreq || "oneoff";
+    $("sAmt").value = from ? penceIn((from.depositFreq === "monthly" ? savDeposited(from) : from.amountP || 0) + (from.intPaid === "maturity" || !from.intPaid ? savReceived(from) : 0)) : penceIn(v.amountP);
+    if (from) $("sFreq").value = "oneoff";
+    $("sRate").value = from ? "" : v.rate != null && v.rate !== "" ? String(v.rate) : ""; $("sRateNote").value = v.rateNote || "";
+    var tm = String(v.termMonths || ""); $("sTerm").value = tm && $("sTerm").querySelector('option[value="' + tm + '"]') ? tm : v.termMonths ? "custom" : "";
+    $("sStart").value = from ? from.end || "" : v.start || ""; $("sEnd").value = from ? "" : v.end || "";
+    $("sPaid").value = v.intPaid || "maturity"; $("sMat").value = v.onMaturity || "decide"; whoSel.value = who(v.owner);
+    $("sRem").value = v.remindDays != null ? v.remindDays : 30; $("sNotes").value = v.notes || "";
+    function sync(ev) {
+      $("sAmtTxt").textContent = $("sFreq").value === "monthly" ? "Amount each month" : "Amount deposited";
+      var t = $("sTerm").value, st = $("sStart").value;
+      if (t && t !== "custom" && st && (!ev || ev.target.id !== "sEnd")) $("sEnd").value = addMonths(st, Number(t));
+      var en = $("sEnd").value;
+      $("sEndNote").textContent = st && en ? (en <= st ? "The end date is before the start date." : "Matures " + fmt(en) + ". It shows on Home as it gets close.") : "Pick a term and a start date, and the end date is worked out for you.";
+    }
+    ["sFreq", "sTerm", "sStart", "sEnd"].forEach(function (k) { $(k).addEventListener("change", sync); $(k).addEventListener("input", sync); });
+    $("sEnd").addEventListener("change", function () { var st = $("sStart").value, en = $("sEnd").value; if (st && en) { var m = monthsBetween(st, en); $("sTerm").value = addMonths(st, m) === en && $("sTerm").querySelector('option[value="' + m + '"]') ? String(m) : "custom"; } });
+    sync();
+    ["sAcc", "sNotes"].forEach(function (k) { $(k).addEventListener("input", function () { $("sHint").textContent = looksSensitive($("sAcc").value) || looksSensitive($("sNotes").value) ? "That looks like an account number. Keep those in your password manager, not here." : ""; }); });
+    s.scrollTop = 0; if (!x) setTimeout(function () { try { (from ? $("sRate") : $("sBank")).focus(); } catch (e) {} }, 50);
+  }
+  function saveSav(x, from) {
+    var err = $("sErr2"); err.textContent = "";
+    var bank = $("sBank").value.trim(); if (!bank) { err.textContent = "Add the bank's name."; return; }
+    var amt = $("sAmt").value.trim() ? toPence($("sAmt").value) : 0;
+    if (!isFinite(amt) || amt < 0) { err.textContent = "Enter the amount as a number, like 10000, or leave it blank."; return; }
+    var rate = $("sRate").value.trim() ? parseFloat($("sRate").value.replace(/[^0-9.,]/g, "").replace(",", ".")) : null;
+    if (rate !== null && (!isFinite(rate) || rate < 0 || rate > 30)) { err.textContent = "Enter the rate as a percentage, like 4.25."; return; }
+    var st = $("sStart").value, en = $("sEnd").value;
+    if (st && en && en <= st) { err.textContent = "The end date must be after the start date."; return; }
+    if (looksSensitive($("sAcc").value) || looksSensitive($("sNotes").value)) { err.textContent = "Remove the account number first. Keep those in your password manager."; return; }
+    var links = [], bad = false;
+    Array.prototype.forEach.call(document.querySelectorAll("#sLinks .lrow"), function (r) {
+      var lab = r.querySelector('[data-k="label"]').value.trim(), raw = r.querySelector('[data-k="url"]').value.trim();
+      if (!raw) { if (lab) bad = true; return; } var u = safeUrl(raw); if (!u) { bad = true; return; } links.push({ label: lab, url: u });
+    });
+    if (bad) { err.textContent = "One of the links isn't a web address. Check it or remove it."; return; }
+    var t = $("sTerm").value, rem = parseInt($("sRem").value, 10);
+    var body = { bank: bank, accountName: $("sAcc").value.trim(), owner: $("sWho").value, depositFreq: $("sFreq").value, amountP: amt, rate: rate,
+      rateNote: $("sRateNote").value.trim(), termMonths: t && t !== "custom" ? Number(t) : (st && en ? monthsBetween(st, en) : null), start: st || "", end: en || "",
+      intPaid: $("sPaid").value, onMaturity: $("sMat").value, remindDays: isFinite(rem) ? rem : 30, links: links, notes: $("sNotes").value.trim(), updatedAt: now() };
+    $("sSave").disabled = true;
+    var p;
+    if (x) { var dt = diffText(x, body); p = db.doc("hh_savings/" + x.id).update(body).then(function () { if (dt) logAct("edited", "deposit", savTitle(body), dt); toast("Saved"); openSav(x.id); }); }
+    else {
+      body.createdAt = now(); body.addedBy = me; body.status = "active"; body.interest = [];
+      if (from) body.renewedFrom = from.id;
+      var nid = db.collection("hh_savings").doc().id;
+      p = db.doc("hh_savings/" + nid).set(body).then(function () {
+        logAct(from ? "renewed" : "added", "deposit", savTitle(body), [amt ? money(amt) : "", rate != null ? pct(rate) : "", en ? "matures " + fmt(en) : ""].filter(Boolean).join(", "));
+        if (from) return db.doc("hh_savings/" + from.id).update({ status: "renewed", renewedTo: nid, updatedAt: now() });
+      }).then(function () { toast(from ? "Renewed" : "Deposit added"); openSav(nid); });
+    }
+    p.catch(function (e) { var b = $("sSave"); if (b) b.disabled = false; writeFailed(e); });
+  }
+
   // ---------- To-do list ----------
   function todoRow(t) {
     var cb = el("input", { type: "checkbox", "aria-label": (t.done ? "Mark not done: " : "Mark done: ") + t.text }); cb.checked = !!t.done; cb.disabled = readOnly;
@@ -713,18 +999,20 @@ textarea { resize: vertical; min-height: 64px; }
   }
 
   function render() {
-    renderHome(); renderItems(); renderTrips(); renderNotes(); renderTodos();
-    ["home", "items", "trips", "todo", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
+    renderHome(); renderItems(); renderTrips(); renderNotes(); renderTodos(); renderSavings();
+    ["home", "items", "trips", "todo", "notes", "sav"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
     $("summary").hidden = page !== "home";
     Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
     $("bnav").hidden = !db || !$("signIn").hidden;
     $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly || !db || !$("signIn").hidden;
-    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip(); else if (mode === "note") renderNote();
+    if (mode === "sav") renderSav(); else if (mode === "item") renderItem(); else if (mode === "trip") renderTrip(); else if (mode === "note") renderNote();
   }
   function goPage(p) { page = p; render(); window.scrollTo(0, 0); }
   Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.addEventListener("click", function () { goPage(b.getAttribute("data-page")); }); });
   $("seeAll").addEventListener("click", function () { goPage("items"); });
   $("seeTrips").addEventListener("click", function () { goPage("trips"); });
+  $("seeSav").addEventListener("click", function () { goPage("sav"); });
+  $("addSav").addEventListener("click", function () { openSavForm(null); });
   $("noteSearch").addEventListener("input", function (e) { noteQuery = e.target.value; renderNotes(); });
   $("addNote").addEventListener("click", function () { openNoteForm(null); });
   $("search").addEventListener("input", function (e) { query = e.target.value; renderItems(); });
@@ -750,6 +1038,7 @@ textarea { resize: vertical; min-height: 64px; }
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
       opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
+      opt("Fixed deposit or savings", "Bank, rate, term, maturity date and interest received", function () { openSavForm(null); }),
       opt("To-do", "Something one of you needs to do, with an optional due date", function () { closeSheet(); goPage("todo"); setTimeout(function () { try { $("tdText").focus(); } catch (e) {} }, 50); }),
       opt("Note", "Anything else worth keeping, with a title", function () { openNoteForm(null); })
     ]));
@@ -938,14 +1227,14 @@ textarea { resize: vertical; min-height: 64px; }
   }
   // ---------- Activity log ----------
   // Every change is written to hh_log: who, when, what and (for edits) which fields changed.
-  var KIND = { hh_items: "item", hh_trips: "trip", hh_notes: "note", hh_todos: "to-do" };
+  var KIND = { hh_items: "item", hh_trips: "trip", hh_notes: "note", hh_todos: "to-do", hh_savings: "deposit" };
   function logAct(action, kind, name, detail) {
     if (!db || demo) return;
     try { db.collection("hh_log").doc().set({ at: now(), by: me || "Someone", action: action, kind: kind, name: String(name || "").slice(0, 120), detail: String(detail || "").slice(0, 600) }).catch(function () {}); } catch (e) {}
   }
   function nameOf(path) {
-    var p = path.split("/"), list = { hh_items: items, hh_trips: trips, hh_notes: notes, hh_todos: todos }[p[0]] || [], o = byId(list, p[1]);
-    return o ? o.name || o.title || o.text || "" : "";
+    var p = path.split("/"), list = { hh_items: items, hh_trips: trips, hh_notes: notes, hh_todos: todos, hh_savings: savings }[p[0]] || [], o = byId(list, p[1]);
+    return o ? (p[0] === "hh_savings" ? savTitle(o) : o.name || o.title || o.text || "") : "";
   }
   var FIELD = [["name", "Name"], ["category", "Category"], ["provider", "Company"], ["amountP", "Cost", function (v) { return v ? money(v) : "none"; }], ["freq", "Frequency", function (v) { return labelOf(FREQ, v); }],
     ["due", "Date", function (v) { return v ? fmt(v) : "none"; }], ["lastDone", "Last done", function (v) { return v ? fmt(v) : "none"; }], ["pay", "Payment", function (v) { return labelOf(PAY, v); }],
@@ -953,7 +1242,9 @@ textarea { resize: vertical; min-height: 64px; }
     ["docWhere", "Documents"], ["ref", "Reference", null, true], ["notes", "Notes", null, true], ["links", "Links", function (v) { return (v || []).length + " link" + ((v || []).length === 1 ? "" : "s"); }],
     ["destination", "Destination"], ["travellers", "Who's going"], ["start", "Leave", function (v) { return v ? fmt(v) : "none"; }], ["end", "Back", function (v) { return v ? fmt(v) : "none"; }],
     ["stay", "Staying at"], ["flights", "Flights", function (v) { return (v || []).length + " flight" + ((v || []).length === 1 ? "" : "s"); }],
-    ["title", "Title"], ["body", "Text", null, true], ["text", "To-do"], ["who", "Who it's for"]];
+    ["title", "Title"], ["body", "Text", null, true], ["text", "To-do"], ["who", "Who it's for"],
+    ["bank", "Bank"], ["accountName", "Account name"], ["depositFreq", "Deposits", function (v) { return labelOf(DEP_FREQ, v); }], ["rate", "Rate", function (v) { return v == null || v === "" ? "none" : pct(v); }],
+    ["rateNote", "Rate type"], ["termMonths", "Term", function (v) { return termText(v) || "none"; }], ["intPaid", "Interest paid", function (v) { return labelOf(INT_PAID, v); }], ["onMaturity", "At maturity", function (v) { return labelOf(ON_MAT, v); }]];
   function diffText(o, n) {
     var out = [];
     FIELD.forEach(function (f) {
@@ -1192,7 +1483,7 @@ textarea { resize: vertical; min-height: 64px; }
         el("h3", { text: "Backup" }),
         el("p", { class: "note", text: "Copies everything as text you can paste into a note or file for safekeeping." }),
         el("button", { class: "btn", type: "button", text: "Copy all data", onclick: function () {
-          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes, todos: todos }, null, 2);
+          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes, todos: todos, savings: savings }, null, 2);
           try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items, " + trips.length + " trips and " + notes.length + " notes"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
         } }),
         el("label", { for: "sImport" }, ["Bring in a backup", el("textarea", { id: "sImport", placeholder: "Paste the text from Copy all data here", style: "min-height:90px" })]),
@@ -1207,14 +1498,15 @@ textarea { resize: vertical; min-height: 64px; }
   function importBackup() {
     var err = $("sImpErr"), btn = $("sImpBtn"); err.textContent = "";
     var data; try { data = JSON.parse($("sImport").value); } catch (e) { err.textContent = "That isn't a backup. Paste the whole text from Copy all data."; return; }
-    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [], tds = Array.isArray(data && data.todos) ? data.todos : [];
-    if (!its.length && !trs.length && !nts.length && !tds.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
+    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [], tds = Array.isArray(data && data.todos) ? data.todos : [], svs = Array.isArray(data && data.savings) ? data.savings : [];
+    if (!its.length && !trs.length && !nts.length && !tds.length && !svs.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
     function clean(o) { var b = {}; Object.keys(o || {}).forEach(function (k) { if (k !== "id") b[k] = o[k]; }); return b; }
     function okId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null; }
     btn.disabled = true; btn.textContent = "Adding\u2026";
     var chain = Promise.resolve();
     its.forEach(function (o) { var id = okId(o.id) || db.collection("hh_items").doc().id; chain = chain.then(function () { return db.doc("hh_items/" + id).set(clean(o)); }); });
     trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
+    svs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_savings").doc().id; chain = chain.then(function () { return db.doc("hh_savings/" + id).set(clean(o)); }); });
     tds.forEach(function (o) { var id = okId(o.id) || db.collection("hh_todos").doc().id; chain = chain.then(function () { return db.doc("hh_todos/" + id).set(clean(o)); }); });
     nts.forEach(function (o) { var id = okId(o.id) || db.collection("hh_notes").doc().id; chain = chain.then(function () { return db.doc("hh_notes/" + id).set(clean(o)); }); });
     chain.then(function () { logAct("brought in a backup:", "", its.length + " items, " + trs.length + " trips, " + nts.length + " notes, " + tds.length + " to-dos"); toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
@@ -1292,12 +1584,13 @@ textarea { resize: vertical; min-height: 64px; }
     function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.links = Array.isArray(o.links) ? o.links.filter(function (l) { return l && typeof l.url === "string"; }) : []; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
     unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
     unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
+    unsubs.push(db.collection("hh_savings").onSnapshot(function (snap) { savings = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.interest = Array.isArray(o.interest) ? o.interest : []; return o; }); render(); }, function () {}));
     unsubs.push(db.collection("hh_todos").onSnapshot(function (snap) { todos = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.collection("hh_notes").onSnapshot(function (snap) { notes = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
     function failed(e) { clearTimeout(timer); loaded = true; if (e && e.code === "permission-denied") showNotAllowed(); else setStatus("Couldn't load your data. Reload the page to try again."); render(); }
   }
-  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; todos = []; loaded = false; }
+  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; todos = []; savings = []; loaded = false; }
   function showApp(on) { $("app").hidden = !on; $("signIn").hidden = on; }
   var auth = null;
   function showNotAllowed() {
