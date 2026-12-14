@@ -99,7 +99,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lab button { border: 0; background: none; color: var(--accent); font: inherit; letter-spacing: inherit; text-transform: none; font-size: .86rem; font-weight: 600; padding: 0; }
 </style>
 <div class="band"><div class="band-in">
-  <header class="top"><h1>Household Hub</h1><span class="who" id="who"></span></header>
+  <header class="top"><h1>Household Hub</h1><span class="who" style="display:flex;gap:8px;align-items:center"><button type="button" class="mini" id="settingsBtn" aria-label="Settings" style="display:inline-flex;align-items:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button><span id="who"></span></span></header>
   <div id="summary" aria-live="polite"></div>
 </div></div>
 <div class="wrap">
@@ -229,7 +229,7 @@ details.donebox .rows { margin-top: 10px; }
 .nbody { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 1rem; line-height: 1.6; }
 .nbody a { color: var(--accent); }
 </style>
-  <main id="notesPage" class="page" hidden>
+  <main id="todoPage" class="page" hidden>
     <div class="top"><h2>To-do list</h2><span class="note num" id="todoCount"></span></div>
     <form class="todo-add" id="todoForm" autocomplete="off">
       <input id="tdText" placeholder="Add a to-do, e.g. Book the boiler service" aria-label="New to-do">
@@ -238,7 +238,9 @@ details.donebox .rows { margin-top: 10px; }
     <div class="rows" id="todoList"></div>
     <p class="note" id="todoEmpty" hidden>Nothing to do. Add anything you both need to remember.</p>
     <details class="donebox" id="todoDoneBox" hidden><summary id="todoDoneSum"></summary><div class="rows" id="todoDoneList"></div><button class="mini" type="button" id="todoClear" style="margin-top:10px">Clear done items</button></details>
-    <div class="top" style="margin-top:8px"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
+  </main>
+  <main id="notesPage" class="page" hidden>
+    <div class="top"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
     <input class="search" id="noteSearch" type="search" placeholder="Search notes" aria-label="Search notes" hidden>
     <div class="notes" id="noteList"></div>
     <p class="note" id="noteEmpty" hidden>No notes yet. Add one for anything worth keeping: the Wi-Fi password location, the boiler model, a plumber you liked.</p>
@@ -263,8 +265,8 @@ details.donebox .rows { margin-top: 10px; }
   <button type="button" data-page="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>All items</span></button>
   <button type="button" class="add" id="addBtn"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span>Add</span></button>
   <button type="button" data-page="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-2 1z"/><path d="M3 21h18"/></svg><span>Trips</span></button>
-  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1"/><path d="m4 15.5 1.5 1.5L8 14.5M11 6.5h10M11 16h10"/></svg><span>Lists</span></button>
-  <button type="button" id="settingsBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+  <button type="button" data-page="todo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1"/><path d="m4 15.5 1.5 1.5L8 14.5M11 6.5h10M11 16h10"/></svg><span>To-do</span></button>
+  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Notes</span></button>
 </nav>
 
 <style>
@@ -686,11 +688,11 @@ textarea { resize: vertical; min-height: 64px; }
 
   function render() {
     renderHome(); renderItems(); renderTrips(); renderNotes(); renderTodos();
-    ["home", "items", "trips", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
+    ["home", "items", "trips", "todo", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
     $("summary").hidden = page !== "home";
     Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
     $("bnav").hidden = !db || !$("signIn").hidden;
-    $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly;
+    $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly || !db || !$("signIn").hidden;
     if (mode === "item") renderItem(); else if (mode === "trip") renderTrip(); else if (mode === "note") renderNote();
   }
   function goPage(p) { page = p; render(); window.scrollTo(0, 0); }
@@ -721,7 +723,7 @@ textarea { resize: vertical; min-height: 64px; }
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
       opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
-      opt("To-do", "Something one of you needs to do, with an optional due date", function () { closeSheet(); goPage("notes"); setTimeout(function () { try { $("tdText").focus(); } catch (e) {} }, 50); }),
+      opt("To-do", "Something one of you needs to do, with an optional due date", function () { closeSheet(); goPage("todo"); setTimeout(function () { try { $("tdText").focus(); } catch (e) {} }, 50); }),
       opt("Note", "Anything else worth keeping, with a title", function () { openNoteForm(null); })
     ]));
   });
