@@ -222,8 +222,9 @@ details.donebox .rows { margin-top: 10px; }
 </style>
   <main id="savPage" class="page" hidden>
     <div class="top"><h2>Savings</h2><button class="btn primary" id="addSav" type="button">Add deposit</button></div>
-    <div class="savsum" id="savSum"></div>
     <div class="seg" id="savWho" role="group" aria-label="Whose"></div>
+    <div class="savsum" id="savSum"></div>
+    <div class="costs" id="savTy" hidden></div>
     <div class="trips" id="savList"></div>
     <p class="note" id="savEmpty" hidden>No fixed deposits yet. Add one to keep track of rates and when each one matures.</p>
     <details class="donebox" id="savPastBox" hidden><summary id="savPastSum"></summary><div class="trips" id="savPastList" style="margin-top:10px"></div></details>
@@ -313,8 +314,6 @@ details.donebox .rows { margin-top: 10px; }
 .link { display: flex; align-items: center; gap: 12px; justify-content: space-between; text-decoration: none; color: var(--accent); background: var(--field); border-radius: 14px; padding: 11px 14px; min-height: 48px; }
 .link .lt { display: flex; flex-direction: column; min-width: 0; }
 .link b { font-weight: 600; } .link small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.presets .mini { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); min-height: 34px; }
 .lrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lrow input { flex: 1 1 140px; } .lrow input.u { flex: 2 1 200px; }
 .hero-card .hc-due { background: rgba(255,255,255,.2); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: .86rem; align-self: flex-start; }
@@ -393,12 +392,6 @@ textarea { resize: vertical; min-height: 64px; }
   var TRIP_ICON = "\u2708\uFE0F";
   var FREQ = [["monthly", "Monthly"], ["quarterly", "Every 3 months"], ["6m", "Every 6 months"], ["yearly", "Yearly"], ["2y", "Every 2 years"], ["5y", "Every 5 years"], ["oneoff", "One-off / no repeat"]];
   var FREQ_SHORT = { monthly: "/ month", quarterly: "/ quarter", "6m": "/ 6 months", yearly: "/ year", "2y": "/ 2 years", "5y": "/ 5 years", oneoff: "" };
-  // Ready-to-pick servicing jobs. Picking one fills in the name and how often it's done.
-  var MAINT_PRESETS = [
-    ["Gas boiler service", "yearly"], ["Gas safety check", "yearly"], ["Chimney sweep", "yearly"], ["Smoke & CO alarm test", "monthly"],
-    ["Electrical safety check (EICR)", "5y"], ["Gutter clearing", "yearly"], ["Car service", "yearly"], ["Window cleaning", "quarterly"],
-    ["Aircon / heat pump service", "yearly"], ["Septic tank emptying", "yearly"]
-  ];
   var PAY = [["dd", "Direct debit"], ["card", "Card (auto-pay)"], ["transfer", "Bank transfer"], ["manual", "Pay manually"], ["na", "Not applicable"]];
   function labelOf(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
 
@@ -696,6 +689,22 @@ textarea { resize: vertical; min-height: 64px; }
     return n * (x.amountP || 0);
   }
   // A rough estimate of interest over the whole term, before tax. Simple interest; monthly savers use the average balance.
+  // Estimated interest payments: simple interest accrued day by day, paid on the deposit's schedule (monthly, quarterly,
+  // yearly or at maturity), with anything left paid at the end. Monthly savers add one deposit at the start of each month.
+  function savSchedule(x) {
+    var r = Number(x.rate) / 100, start = x.start, end = x.end, out = [];
+    if (!r || !start || !end || end <= start || !x.amountP) return out;
+    var every = { monthly: 1, quarterly: 3, yearly: 12 }[x.intPaid] || 0, acc = 0, k = 0, from = start;
+    while (from < end && k < 600) {
+      var to = addMonths(start, k + 1); if (to > end) to = end;
+      var bal = x.depositFreq === "monthly" ? x.amountP * (k + 1) : x.amountP;
+      acc += bal * r * Math.round((parse(to) - parse(from)) / 864e5) / 365;
+      k++;
+      if ((every && k % every === 0) || to === end) { if (acc > 0) out.push({ date: to, amountP: Math.round(acc) }); acc = 0; }
+      from = to;
+    }
+    return out;
+  }
   function savExpected(x) {
     var r = Number(x.rate) / 100, m = Number(x.termMonths) || (x.start && x.end ? monthsBetween(x.start, x.end) : 0);
     if (!r || !m || !x.amountP) return 0;
@@ -757,6 +766,25 @@ textarea { resize: vertical; min-height: 64px; }
       st(money(tyInt), "Interest received " + ty.label + " tax year");
     }
     ss.hidden = !(loaded && savings.length);
+    // Interest by UK tax year: estimated (from each deposit's schedule, including closed and renewed ones) and what's been recorded.
+    var tyb = $("savTy"); tyb.textContent = "";
+    var est = {}, got = {};
+    savings.filter(mine).forEach(function (x) {
+      savSchedule(x).forEach(function (pp) { var l = taxYear(pp.date).label; est[l] = (est[l] || 0) + pp.amountP; });
+      (x.interest || []).forEach(function (rr) { if (rr.date) { var l = taxYear(rr.date).label; got[l] = (got[l] || 0) + (Number(rr.amountP) || 0); } });
+    });
+    var labs = Object.keys(est).concat(Object.keys(got)).filter(function (l, i, a) { return a.indexOf(l) === i; }).sort();
+    if (loaded && labs.length) {
+      tyb.appendChild(el("h3", { text: "Interest by tax year" }));
+      tyb.appendChild(el("div", { class: "cost", style: "grid-template-columns:5.5em 1fr 1fr;color:var(--muted);font-size:.8rem;font-weight:600" }, [el("span", { text: "Tax year" }), el("span", { text: "Estimated", style: "text-align:right" }), el("span", { text: "Recorded", style: "text-align:right" })]));
+      labs.forEach(function (l) {
+        var cur = l === ty.label;
+        tyb.appendChild(el("div", { class: "cost", style: "grid-template-columns:5.5em 1fr 1fr" + (cur ? ";font-weight:700" : "") }, [
+          el("span", { text: l + (cur ? " (now)" : "") }), el("span", { class: "num", style: "text-align:right", text: est[l] ? "about " + money(Math.round(est[l] / 100) * 100) : "–" }), el("span", { class: "num", style: "text-align:right", text: got[l] ? money(got[l]) : "–" })]));
+      });
+      tyb.appendChild(el("p", { class: "note", text: "Tax years run 6 April to 5 April. Estimates are before tax, use simple interest at each deposit's rate, and count interest in the tax year it's paid (so a bond paying at maturity counts when it ends). Check your bank's statements for exact figures." }));
+    }
+    tyb.hidden = !(loaded && labs.length);
     $("addSav").hidden = readOnly;
   }
 
@@ -784,7 +812,10 @@ textarea { resize: vertical; min-height: 64px; }
     kvr("Start date", x.start ? fmt(x.start) : ""); kvr("End date", x.end ? fmt(x.end) : "");
     kvr("Interest paid", labelOf(INT_PAID, x.intPaid));
     kvr("At maturity", labelOf(ON_MAT, x.onMaturity));
-    var ex = savExpected(x); kvr("Expected interest", ex ? "about " + money(ex) + " over the term (rough estimate, before tax)" : "");
+    var sch = savSchedule(x), ex = sch.reduce(function (a, p) { return a + p.amountP; }, 0) || savExpected(x);
+    kvr("Expected interest", ex ? "about " + money(Math.round(ex / 100) * 100) + " over the term (rough estimate, before tax)" : "");
+    if (sch.length) { var byTy = {}; sch.forEach(function (p) { var l = taxYear(p.date).label; byTy[l] = (byTy[l] || 0) + p.amountP; });
+      kvr("By tax year (when paid)", Object.keys(byTy).sort().map(function (l) { return l + ": about " + money(Math.round(byTy[l] / 100) * 100); }).join(" · ")); }
     kvr("Interest received", money(savReceived(x)));
     kvr("Reminder", (x.remindDays != null ? x.remindDays : 30) + " days before it matures");
     kvr("Notes", x.notes);
@@ -846,6 +877,15 @@ textarea { resize: vertical; min-height: 64px; }
     }
   }
 
+  var BANKS = ["Lloyds", "Barclays", "NatWest", "Starling", "Chase", "Coventry Building Society", "Revolut", "HSBC", "Santander", "Nationwide", "Halifax", "Monzo",
+    "First Direct", "TSB", "Virgin Money", "Metro Bank", "Tesco Bank", "Marcus by Goldman Sachs", "Zopa", "Atom Bank", "Kroo", "Chip", "Yorkshire Building Society",
+    "Skipton Building Society", "Leeds Building Society", "Paragon Bank", "Shawbrook Bank", "Al Rayan Bank", "Cynergy Bank", "Hargreaves Lansdown", "NS&I", "Trading 212"];
+  // The picker lists the usual banks plus any already used here; you can still type any other name.
+  function bankOptions() {
+    var seen = {}, out = [];
+    savings.map(function (x) { return x.bank; }).concat(BANKS).forEach(function (b) { b = String(b || "").trim(); var k = b.toLowerCase(); if (b && !seen[k]) { seen[k] = 1; out.push(b); } });
+    return out.sort(function (a, b) { return a.localeCompare(b); });
+  }
   // from = an existing deposit being renewed: the form starts from its details, and saving marks it as renewed.
   function openSavForm(id, from) {
     var x = id ? byId(savings, id) : null;
@@ -862,8 +902,9 @@ textarea { resize: vertical; min-height: 64px; }
     }
     var v = x || from || {};
     ((v.links && v.links.length) ? v.links : [{}]).forEach(function (l) { linkBox.appendChild(linkRow(l)); });
+    s.appendChild(el("datalist", { id: "bankList" }, bankOptions().map(function (b) { return el("option", { value: b }); })));
     s.appendChild(el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveSav(x, from); } }, [
-      el("div", { class: "frow" }, [el("label", { for: "sBank" }, ["Bank", el("input", { id: "sBank", required: "required", autocomplete: "off", placeholder: "e.g. Nationwide" })]), el("label", { for: "sAcc" }, ["Account name", el("input", { id: "sAcc", autocomplete: "off", placeholder: "e.g. 1 Year Fixed Rate Bond" })])]),
+      el("div", { class: "frow" }, [el("label", { for: "sBank" }, ["Bank", el("input", { id: "sBank", list: "bankList", required: "required", autocomplete: "off", placeholder: "Pick from the list or type" })]), el("label", { for: "sAcc" }, ["Account name", el("input", { id: "sAcc", autocomplete: "off", placeholder: "e.g. 1 Year Fixed Rate Bond" })])]),
       el("div", { class: "frow" }, [el("label", { for: "sFreq" }, ["Deposits", opts(el("select", { id: "sFreq" }), DEP_FREQ)]), el("label", { for: "sAmt" }, [el("span", { id: "sAmtTxt", text: "Amount deposited" }), el("input", { id: "sAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })])]),
       el("div", { class: "frow" }, [el("label", { for: "sRate" }, ["Interest rate (% a year)", el("input", { id: "sRate", inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 4.25" })]), el("label", { for: "sRateNote" }, ["Rate type (optional)", el("input", { id: "sRateNote", autocomplete: "off", placeholder: "e.g. AER, gross, fixed" })])]),
       el("div", { class: "frow" }, [el("label", { for: "sTerm" }, ["Term", opts(el("select", { id: "sTerm" }), [["", "Choose"], ["1", "1 month"], ["3", "3 months"], ["6", "6 months"], ["9", "9 months"], ["12", "1 year"], ["18", "18 months"], ["24", "2 years"], ["36", "3 years"], ["48", "4 years"], ["60", "5 years"], ["custom", "Other (set the end date)"]])]), el("label", { for: "sWho" }, ["Whose", whoSel])]),
@@ -1126,8 +1167,6 @@ textarea { resize: vertical; min-height: 64px; }
     var isId = (i ? i.category : cat) === "Identity", isM = (i ? i.category : cat) === "Maintenance";
     s.appendChild(head(i ? "Edit details" : isId ? "Add an ID or document" : isM ? "Add a servicing job" : "Add a bill or renewal", i ? null : "Both of you will see it straight away."));
     var catSel = opts(el("select", { id: "fCat" }), CATS.map(function (c) { return [c[0], c[2] + " " + c[0]]; }));
-    var presets = el("div", { class: "page", style: "gap:8px", id: "fPresetsBox" }, [el("span", { class: "note", text: "Pick one to fill in the name and how often, or type your own below." }),
-      el("div", { class: "presets" }, MAINT_PRESETS.map(function (pr) { return el("button", { type: "button", class: "mini", text: pr[0], onclick: function () { $("fName").value = pr[0]; $("fFreq").value = pr[1]; sync(); } }); }))]);
     var linkBox = el("div", { class: "page", style: "gap:8px", id: "fLinks" });
     function linkRow(l) {
       l = l || {};
@@ -1143,7 +1182,6 @@ textarea { resize: vertical; min-height: 64px; }
     (v0.links && v0.links.length ? v0.links : [{}]).forEach(function (l) { linkBox.appendChild(linkRow(l)); });
     var whoSel = opts(el("select", { id: "fWho" }), ["Shared"].concat(settings.people).map(function (p) { return [p, p]; }));
     var form = el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveItem(i); } }, [
-      presets,
       el("label", { for: "fName" }, ["Name", el("input", { id: "fName", required: "required", autocomplete: "off", placeholder: isId ? "e.g. Emily's passport" : isM ? "e.g. Gas boiler service" : "e.g. Car insurance" })]),
       el("div", { class: "frow" }, [el("label", { for: "fProv" }, [isId ? "Issued by (optional)" : "Company", el("input", { id: "fProv", autocomplete: "off", placeholder: isId ? "e.g. HM Passport Office" : "e.g. Octopus Energy" })]), el("label", { for: "fCat" }, ["Category", catSel])]),
       el("div", { class: "frow" }, [el("label", { for: "fAmt", id: "fAmtLab" }, [el("span", { id: "fAmtTxt", text: "Cost" }), el("input", { id: "fAmt", inputmode: "decimal", autocomplete: "off", placeholder: "0.00" })]), el("label", { for: "fFreq" }, [el("span", { id: "fFreqTxt", text: "Frequency" }), opts(el("select", { id: "fFreq" }), FREQ)])]),
@@ -1176,7 +1214,7 @@ textarea { resize: vertical; min-height: 64px; }
     $("fDoc").value = v.docWhere || ""; $("fRef").value = v.ref || ""; $("fNotes").value = v.notes || "";
     function sync() {
       var m = $("fCat").value === "Maintenance", id = $("fCat").value === "Identity", f = $("fFreq").value;
-      $("fPresetsBox").hidden = !m || !!i; $("fLastRow").hidden = !m; $("fPayLab").hidden = m; $("fEndLab").hidden = m && !$("fEnd").value;
+      $("fLastRow").hidden = !m; $("fPayLab").hidden = m; $("fEndLab").hidden = m && !$("fEnd").value;
       $("fProv").placeholder = m ? "e.g. the engineer or company" : id ? "e.g. HM Passport Office" : "e.g. Octopus Energy";
       $("fAmtTxt").textContent = m || id ? "Cost (optional)" : "Cost";
       $("fFreqTxt").textContent = m ? "How often" : "Frequency";
