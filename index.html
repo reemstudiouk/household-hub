@@ -461,6 +461,17 @@ textarea { resize: vertical; min-height: 64px; }
     var p = parse(date);
     return el("span", { class: "tile", "aria-hidden": "true" }, [el("b", { text: String(p.getDate()) }), el("small", { text: p.toLocaleDateString("en-GB", { month: "short" }) })]);
   }
+  var TODO_ICON = "\u2705";
+  function todoRowHome(t) {
+    var d = daysUntil(t.due), u = d <= 7 ? "bad" : d <= 30 ? "warn" : "ok";
+    var meta = [el("span", { class: "cat" }, [el("span", { class: "ci", "aria-hidden": "true", text: TODO_ICON }), el("span", { text: "To-do" })])];
+    if (t.who && t.who !== "Shared") meta.push(el("span", { text: "· " + t.who }));
+    return el("button", { type: "button", class: "row" + (u === "bad" ? " urgent" : u === "warn" ? " soon" : ""), "aria-label": "To-do: " + t.text + ", due " + fmt(t.due), onclick: function () { openTodo(t.id); } }, [
+      tile(t.due),
+      el("span", { class: "rmain" }, [el("span", { class: "rname", text: t.text }), el("span", { class: "rmeta" }, meta)]),
+      el("span", { class: "rright" }, [el("span", { class: "dl " + (u === "ok" ? "" : u), text: d < 0 ? "Overdue" : dlText(d) })])
+    ]);
+  }
   function tripRowSmall(t) {
     var d = daysUntil(t.start);
     var b = tile(t.start);
@@ -494,6 +505,9 @@ textarea { resize: vertical; min-height: 64px; }
     var month = ev.filter(function (e) { var d = daysUntil(e.date); return (d >= 0 && d <= 30) || overdue(e); });
     var monthlyTotal = items.reduce(function (s, i) { return s + monthly(i); }, 0);
     var weekN = ev.filter(function (e) { var d = daysUntil(e.date); return (d >= 0 && d <= 7) || overdue(e); }).length;
+    // Open to-dos with a due date count too; an overdue to-do counts as overdue.
+    var tdue = todos.filter(function (t) { return !t.done && t.due; });
+    tdue.forEach(function (t) { var d = daysUntil(t.due); if (d < 0) overN++; if (d <= 7) weekN++; if (d <= 30) month.push({ todo: t }); });
     var sm = $("summary"); sm.textContent = "";
     if (loaded && db) {
       function go() { $("upcoming").scrollIntoView({ behavior: "smooth" }); }
@@ -504,19 +518,20 @@ textarea { resize: vertical; min-height: 64px; }
       var byDay = {};
       ev.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
       trips.forEach(function (t) { if (t.start) (byDay[t.start] = byDay[t.start] || []).push({ trip: t }); });
+      tdue.forEach(function (t) { (byDay[t.due] = byDay[t.due] || []).push({ todo: t }); });
       var strip = el("div", { class: "strip", role: "group", "aria-label": "The next 31 days" });
       for (var k = 0; k <= 30; k++) {
         var dt = new Date(); dt.setDate(dt.getDate() + k);
         var key = ymd(dt), on = byDay[key] || [];
         var dots = el("span", { class: "dots" });
-        on.slice(0, 3).forEach(function (e) { var i = el("i"); i.style.background = e.trip ? "var(--sky)" : catColor(e.i.category); dots.appendChild(i); });
-        var names = on.map(function (e) { return e.trip ? (e.trip.name || "Trip") : e.i.name; }).join(", ");
+        on.slice(0, 3).forEach(function (e) { var i = el("i"); i.style.background = e.trip ? "var(--sky)" : e.todo ? "#3fb27f" : catColor(e.i.category); dots.appendChild(i); });
+        var names = on.map(function (e) { return e.trip ? (e.trip.name || "Trip") : e.todo ? e.todo.text : e.i.name; }).join(", ");
         var btn = el("button", { type: "button", class: "day" + (k === 0 ? " today" : k <= 7 ? " wk" : ""),
           "aria-label": dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + (names ? ": " + names : ", nothing due"),
           title: names || null }, [
           el("span", { class: "wd", text: k === 0 ? "Today" : dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2) }),
           el("span", { class: "dn", text: String(dt.getDate()) }), dots ]);
-        if (on.length) (function (first) { btn.addEventListener("click", function () { if (first.trip) openTrip(first.trip.id); else openItem(first.i.id); }); })(on[0]); else btn.disabled = true;
+        if (on.length) (function (first) { btn.addEventListener("click", function () { if (first.trip) openTrip(first.trip.id); else if (first.todo) openTodo(first.todo.id); else openItem(first.i.id); }); })(on[0]); else btn.disabled = true;
         strip.appendChild(btn);
       }
       sm.appendChild(strip);
@@ -525,6 +540,7 @@ textarea { resize: vertical; min-height: 64px; }
 
     var up = ev.filter(function (e) { return daysUntil(e.date) <= 60; }).map(function (e) { return { d: e.date, row: itemRow(e.i, e) }; });
     trips.forEach(function (t) { var d = daysUntil(t.start); if (d !== null && d >= 0 && d <= 60) up.push({ d: t.start, row: tripRowSmall(t) }); });
+    tdue.forEach(function (t) { if (daysUntil(t.due) <= 60) up.push({ d: t.due, row: todoRowHome(t) }); });
     up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     var ul = $("upcoming"); ul.textContent = "";
     [["This week", -99999, 7], ["Later this month", 8, 30], ["In the next two months", 31, 60]].forEach(function (g) {
@@ -619,11 +635,11 @@ textarea { resize: vertical; min-height: 64px; }
   function renderNotes() {
     var q = noteQuery.trim().toLowerCase();
     var vis = notes.filter(function (n) { return !q || ((n.title || "") + " " + (n.body || "")).toLowerCase().indexOf(q) !== -1; })
-      .sort(function (a, b) { return (b.updatedAt || "") < (a.updatedAt || "") ? -1 : (b.updatedAt || "") > (a.updatedAt || "") ? 1 : 0; });
+      .sort(function (a, b) { if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1; return (b.updatedAt || "") < (a.updatedAt || "") ? -1 : (b.updatedAt || "") > (a.updatedAt || "") ? 1 : 0; });
     var l = $("noteList"); l.textContent = "";
     vis.forEach(function (n) {
       l.appendChild(el("button", { type: "button", class: "ncard", onclick: function () { openNote(n.id); } }, [
-        el("b", { text: n.title || "Untitled" }), n.body ? el("span", { class: "snip", text: snippet(n.body) }) : null,
+        el("b", { text: (n.pinned ? "\u{1F4CC} " : "") + (n.title || "Untitled") }), n.body ? el("span", { class: "snip", text: snippet(n.body) }) : null,
         el("small", { text: "Updated " + (n.updatedAt ? new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "") + (n.updatedBy ? " by " + n.updatedBy : "") })
       ]));
     });
@@ -690,6 +706,9 @@ textarea { resize: vertical; min-height: 64px; }
       el("div", { class: "err", id: "eTdErr", role: "alert" }),
       el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", text: "Save" }), del])
     ]));
+    s.insertBefore(el("div", { class: "actions" }, [el("button", { class: "btn" + (t.done ? "" : " primary"), type: "button", text: t.done ? "Mark as not done" : "Mark as done", onclick: function () {
+      var on = !t.done; db.doc("hh_todos/" + t.id).update({ done: on, doneAt: on ? now() : "", doneBy: on ? me : "" }).then(function () { logAct(on ? "ticked off" : "unticked", "to-do", t.text); toast(on ? "Done" : "Moved back to the list"); closeSheet(); }, writeFailed);
+    } })]), s.children[1]);
     $("eTdText").value = t.text || ""; $("eTdDue").value = t.due || ""; ws.value = t.who || "Shared";
   }
 
@@ -1102,7 +1121,11 @@ textarea { resize: vertical; min-height: 64px; }
     if (!readOnly) {
       var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
       del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_notes/" + n.id); });
-      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", text: "Edit note", onclick: function () { openNoteForm(n.id); } }), del]));
+      var pin = el("button", { class: "btn", type: "button", text: n.pinned ? "Unpin" : "\u{1F4CC} Pin to top", onclick: function () {
+        var on = !n.pinned; pin.disabled = true;
+        db.doc("hh_notes/" + n.id).update({ pinned: on }).then(function () { logAct(on ? "pinned" : "unpinned", "note", n.title); toast(on ? "Pinned to the top" : "Unpinned"); }, function (e) { pin.disabled = false; writeFailed(e); });
+      } });
+      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", text: "Edit note", onclick: function () { openNoteForm(n.id); } }), pin, del]));
     }
   }
   function openNoteForm(id) {
