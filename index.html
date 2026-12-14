@@ -210,11 +210,27 @@ details.donebox .rows { margin-top: 10px; }
     <p class="note" id="tripEmpty" hidden>No trips yet. Add one with its flights and a packing-and-prep checklist.</p>
     <details class="donebox" id="pastBox" hidden><summary id="pastSum"></summary><div class="trips" id="pastList" style="margin-top:10px"></div></details>
   </main>
+
+<style>
+.notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.ncard { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border: 0; text-align: left; width: 100%; color: var(--ink); }
+.ncard b { font-size: 1.02rem; font-weight: 700; }
+.ncard .snip { color: var(--muted); font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.ncard small { color: var(--muted); font-size: .78rem; }
+.nbody { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 1rem; line-height: 1.6; }
+.nbody a { color: var(--accent); }
+</style>
+  <main id="notesPage" class="page" hidden>
+    <div class="top"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
+    <input class="search" id="noteSearch" type="search" placeholder="Search notes" aria-label="Search notes" hidden>
+    <div class="notes" id="noteList"></div>
+    <p class="note" id="noteEmpty" hidden>No notes yet. Add one for anything worth keeping: the Wi-Fi password location, the boiler model, a plumber you liked.</p>
+  </main>
   </div>
 </div>
 
 <style>
-.bnav { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+.bnav { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 .bnav button { border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: .74rem; font-weight: 600; position: relative; min-height: 48px; }
@@ -223,13 +239,14 @@ details.donebox .rows { margin-top: 10px; }
 .bnav .add .ico { width: 44px; height: 32px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin-bottom: 1px; }
 .bnav .add { color: var(--ink); }
 .dot { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 99px; padding: 0 5px; background: var(--bad); color: #fff; font-size: .68rem; line-height: 17px; font-weight: 700; }
-@media (min-width: 700px) { .bnav { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); width: 480px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 6px 8px; } }
+@media (min-width: 700px) { .bnav { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); width: 540px; border-radius: 20px; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 6px 8px; } }
 </style>
 <nav class="bnav" id="bnav" aria-label="Main">
   <button type="button" data-page="home" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span>Home</span><span class="dot" id="navDot" hidden></span></button>
   <button type="button" data-page="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>All items</span></button>
   <button type="button" class="add" id="addBtn"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span>Add</span></button>
   <button type="button" data-page="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-2 1z"/><path d="M3 21h18"/></svg><span>Trips</span></button>
+  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Notes</span></button>
   <button type="button" id="settingsBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </nav>
 
@@ -300,7 +317,7 @@ textarea { resize: vertical; min-height: 64px; }
 <script>
 (function () {
   "use strict";
-  var db = null, items = [], trips = [], loaded = false, me = "", demo = false, readOnly = false;
+  var db = null, items = [], trips = [], notes = [], noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
   var settings = { people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 };
   var page = "home", kindFilter = "all", whoFilter = "all", query = "", sortBy = "due";
   try { sortBy = localStorage.getItem("hh-sort") || "due"; } catch (e) {}
@@ -572,18 +589,39 @@ textarea { resize: vertical; min-height: 64px; }
     $("addTrip").hidden = readOnly;
   }
 
+  // ---------- Notes page ----------
+  function snippet(t) { return String(t || "").trim().slice(0, 240); }
+  function renderNotes() {
+    var q = noteQuery.trim().toLowerCase();
+    var vis = notes.filter(function (n) { return !q || ((n.title || "") + " " + (n.body || "")).toLowerCase().indexOf(q) !== -1; })
+      .sort(function (a, b) { return (b.updatedAt || "") < (a.updatedAt || "") ? -1 : (b.updatedAt || "") > (a.updatedAt || "") ? 1 : 0; });
+    var l = $("noteList"); l.textContent = "";
+    vis.forEach(function (n) {
+      l.appendChild(el("button", { type: "button", class: "ncard", onclick: function () { openNote(n.id); } }, [
+        el("b", { text: n.title || "Untitled" }), n.body ? el("span", { class: "snip", text: snippet(n.body) }) : null,
+        el("small", { text: "Updated " + (n.updatedAt ? new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "") + (n.updatedBy ? " by " + n.updatedBy : "") })
+      ]));
+    });
+    $("noteSearch").hidden = notes.length < 4;
+    $("noteEmpty").hidden = !(loaded && !vis.length);
+    $("noteEmpty").textContent = notes.length ? "No notes match that search." : "No notes yet. Add one for anything worth keeping: where the stopcock is, the boiler model, a plumber you liked.";
+    $("addNote").hidden = readOnly;
+  }
+
   function render() {
-    renderHome(); renderItems(); renderTrips();
-    ["home", "items", "trips"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
+    renderHome(); renderItems(); renderTrips(); renderNotes();
+    ["home", "items", "trips", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
     $("summary").hidden = page !== "home";
     Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
     $("bnav").hidden = !db || !$("signIn").hidden;
     $("addBtn").hidden = readOnly; $("settingsBtn").hidden = readOnly;
-    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip();
+    if (mode === "item") renderItem(); else if (mode === "trip") renderTrip(); else if (mode === "note") renderNote();
   }
   function goPage(p) { page = p; render(); window.scrollTo(0, 0); }
   Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.addEventListener("click", function () { goPage(b.getAttribute("data-page")); }); });
   $("seeAll").addEventListener("click", function () { goPage("items"); });
+  $("noteSearch").addEventListener("input", function (e) { noteQuery = e.target.value; renderNotes(); });
+  $("addNote").addEventListener("click", function () { openNoteForm(null); });
   $("search").addEventListener("input", function (e) { query = e.target.value; renderItems(); });
   $("sort").addEventListener("change", function (e) { sortBy = e.target.value; try { localStorage.setItem("hh-sort", sortBy); } catch (x) {} renderItems(); });
 
@@ -606,7 +644,8 @@ textarea { resize: vertical; min-height: 64px; }
       opt("Bill, renewal or contract", "Insurance, energy, broadband, mobile, council tax, tax, subscriptions", function () { openForm(null, "Insurance"); }),
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
-      opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); })
+      opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
+      opt("Note", "Anything else worth keeping, with a title", function () { openNoteForm(null); })
     ]));
   });
   $("addTrip").addEventListener("click", function () { openTripForm(null); });
@@ -891,6 +930,68 @@ textarea { resize: vertical; min-height: 64px; }
     p.catch(function (e) { var b = $("tSave"); if (b) b.disabled = false; writeFailed(e); });
   }
 
+  // ---------- Notes ----------
+  function openNote(id) { openId = id; mode = "note"; openSheet(); renderNote(); $("sheet").scrollTop = 0; }
+  // Shows the text as written, with web addresses turned into links.
+  function linkify(text) {
+    var out = el("p", { class: "nbody" }), re = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/gi, last = 0, m;
+    text = String(text || "");
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var u = safeUrl(m[1]);
+      out.appendChild(u ? el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: m[1] }) : document.createTextNode(m[1]));
+      last = m.index + m[1].length;
+    }
+    if (last < text.length) out.appendChild(document.createTextNode(text.slice(last)));
+    return out;
+  }
+  function renderNote() {
+    var n = byId(notes, openId), s = $("sheet"); if (!n) { closeSheet(); return; }
+    s.textContent = "";
+    s.appendChild(head(n.title || "Untitled", n.updatedAt ? "Updated " + new Date(n.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + (n.updatedBy ? " by " + n.updatedBy : "") : null));
+    s.appendChild(n.body ? linkify(n.body) : el("p", { class: "note", text: "No text yet." }));
+    if (!readOnly) {
+      var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+      del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_notes/" + n.id); });
+      s.appendChild(el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "button", text: "Edit note", onclick: function () { openNoteForm(n.id); } }), del]));
+    }
+  }
+  function openNoteForm(id) {
+    var n = id ? byId(notes, id) : null;
+    mode = "noteform"; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head(n ? "Edit note" : "Add a note", n ? null : "Both of you will see it straight away."));
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) { e.preventDefault(); saveNote(n); } }, [
+      el("label", { for: "nTitle" }, ["Title", el("input", { id: "nTitle", required: "required", autocomplete: "off", placeholder: "e.g. Where the stopcock is" })]),
+      el("label", { for: "nBody" }, ["Note", el("textarea", { id: "nBody", style: "min-height:180px", placeholder: "Write anything. Web addresses become clickable links." })]),
+      el("div", { class: "hint", id: "nHint" }),
+      el("label", { class: "check", for: "nSensOk", id: "nSensWrap", hidden: "" }, [el("input", { type: "checkbox", id: "nSensOk" }), "It's only a reference number, not a card, bank or ID number. Save it anyway."]),
+      el("p", { class: "note", text: "Keep passwords, card numbers and bank details in your password manager, not here." }),
+      el("div", { class: "err", id: "nErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", id: "nSave", text: n ? "Save note" : "Add note" }), el("button", { class: "btn ghost", type: "button", text: "Cancel", onclick: function () { if (n) openNote(n.id); else closeSheet(); } })])
+    ]));
+    $("nTitle").value = n ? n.title || "" : ""; $("nBody").value = n ? n.body || "" : "";
+    function sensChk() { var hit = looksSensitive($("nBody").value) || looksSensitive($("nTitle").value); $("nHint").textContent = hit ? SENS_MSG : ""; $("nSensWrap").hidden = !hit; if (!hit) $("nSensOk").checked = false; }
+    ["nTitle", "nBody"].forEach(function (f) { $(f).addEventListener("input", sensChk); }); sensChk();
+    s.scrollTop = 0; if (!n) setTimeout(function () { try { $("nTitle").focus(); } catch (e) {} }, 50);
+  }
+  function saveNote(n) {
+    var err = $("nErr"); err.textContent = "";
+    var title = $("nTitle").value.trim(), body = $("nBody").value.replace(/\s+$/, "");
+    if (!title) { err.textContent = "Give the note a title."; return; }
+    if ((looksSensitive(title) || looksSensitive(body)) && !$("nSensOk").checked) { err.textContent = SENS_MSG + " Remove it, or tick the box above to save anyway."; return; }
+    var doc = { title: title, body: body, updatedAt: now(), updatedBy: me };
+    $("nSave").disabled = true;
+    var p;
+    if (n) p = db.doc("hh_notes/" + n.id).update(doc).then(function () { toast("Note saved"); openNote(n.id); });
+    else {
+      doc.createdAt = now(); doc.addedBy = me;
+      var nid = db.collection("hh_notes").doc().id;
+      p = db.doc("hh_notes/" + nid).set(doc).then(function () { toast("Note added"); openNote(nid); });
+    }
+    p.catch(function (e) { var b = $("nSave"); if (b) b.disabled = false; writeFailed(e); });
+  }
+
   // ---------- Settings ----------
   var PALETTES = [["classic", "Classic", "#f1f3f8", "#3355d1"], ["ocean", "Ocean", "#eef4fa", "#1d6fb8"], ["forest", "Forest", "#eef2ec", "#2f7d4f"], ["lavender", "Lavender", "#f3f0fa", "#7c4dcc"], ["sunset", "Sunset", "#fdf1ea", "#d9503a"], ["rose", "Rose", "#f1f2f6", "#e0245e"], ["midnight", "Midnight", "#0b1020", "#f2b632"], ["mono", "Mono", "#f3f3f3", "#111111"]];
   function pal() { return document.documentElement.getAttribute("data-palette") || "classic"; }
@@ -918,8 +1019,8 @@ textarea { resize: vertical; min-height: 64px; }
         el("h3", { text: "Backup" }),
         el("p", { class: "note", text: "Copies everything as text you can paste into a note or file for safekeeping." }),
         el("button", { class: "btn", type: "button", text: "Copy all data", onclick: function () {
-          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips }, null, 2);
-          try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items and " + trips.length + " trips"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
+          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes }, null, 2);
+          try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items, " + trips.length + " trips and " + notes.length + " notes"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
         } }),
         el("label", { for: "sImport" }, ["Bring in a backup", el("textarea", { id: "sImport", placeholder: "Paste the text from Copy all data here", style: "min-height:90px" })]),
         el("div", { class: "err", id: "sImpErr", role: "alert" }),
@@ -933,15 +1034,16 @@ textarea { resize: vertical; min-height: 64px; }
   function importBackup() {
     var err = $("sImpErr"), btn = $("sImpBtn"); err.textContent = "";
     var data; try { data = JSON.parse($("sImport").value); } catch (e) { err.textContent = "That isn't a backup. Paste the whole text from Copy all data."; return; }
-    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [];
-    if (!its.length && !trs.length) { err.textContent = "That backup has no items or trips in it."; return; }
+    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [];
+    if (!its.length && !trs.length && !nts.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
     function clean(o) { var b = {}; Object.keys(o || {}).forEach(function (k) { if (k !== "id") b[k] = o[k]; }); return b; }
     function okId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null; }
     btn.disabled = true; btn.textContent = "Adding\u2026";
     var chain = Promise.resolve();
     its.forEach(function (o) { var id = okId(o.id) || db.collection("hh_items").doc().id; chain = chain.then(function () { return db.doc("hh_items/" + id).set(clean(o)); }); });
     trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
-    chain.then(function () { toast("Added " + its.length + " items and " + trs.length + " trips"); closeSheet(); },
+    nts.forEach(function (o) { var id = okId(o.id) || db.collection("hh_notes").doc().id; chain = chain.then(function () { return db.doc("hh_notes/" + id).set(clean(o)); }); });
+    chain.then(function () { toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
       function (e) { btn.disabled = false; btn.textContent = "Add from backup"; writeFailed(e); });
   }
   function saveSettings() {
@@ -1016,10 +1118,11 @@ textarea { resize: vertical; min-height: 64px; }
     function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.links = Array.isArray(o.links) ? o.links.filter(function (l) { return l && typeof l.url === "string"; }) : []; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
     unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
     unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
+    unsubs.push(db.collection("hh_notes").onSnapshot(function (snap) { notes = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
     function failed(e) { clearTimeout(timer); loaded = true; if (e && e.code === "permission-denied") showNotAllowed(); else setStatus("Couldn't load your data. Reload the page to try again."); render(); }
   }
-  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; loaded = false; }
+  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; loaded = false; }
   function showApp(on) { $("app").hidden = !on; $("signIn").hidden = on; }
   var auth = null;
   function showNotAllowed() {
