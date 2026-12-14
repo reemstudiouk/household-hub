@@ -328,6 +328,7 @@ textarea { resize: vertical; min-height: 64px; }
   function catRow(c) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === c) return CATS[i]; return CATS[CATS.length - 1]; }
   function catColor(c) { return catRow(c)[1]; }
   function catIcon(c) { return catRow(c)[2]; }
+  var TRIP_ICON = "\u2708\uFE0F";
   var FREQ = [["monthly", "Monthly"], ["quarterly", "Every 3 months"], ["6m", "Every 6 months"], ["yearly", "Yearly"], ["2y", "Every 2 years"], ["5y", "Every 5 years"], ["oneoff", "One-off / no repeat"]];
   var FREQ_SHORT = { monthly: "/ month", quarterly: "/ quarter", "6m": "/ 6 months", yearly: "/ year", "2y": "/ 2 years", "5y": "/ 5 years", oneoff: "" };
   // Ready-to-pick servicing jobs. Picking one fills in the name and how often it's done.
@@ -426,7 +427,7 @@ textarea { resize: vertical; min-height: 64px; }
     var cl = t.checklist || [], left = cl.filter(function (c) { return !c.done; }).length;
     return el("button", { type: "button", class: "row" + (d <= 7 && left ? " soon" : ""), onclick: function () { openTrip(t.id); } }, [
       b,
-      el("span", { class: "rmain" }, [el("span", { class: "rname", text: t.name || "Trip" }), el("span", { class: "rmeta" }, [el("span", { text: "Trip, " + fmt(t.start, false) + (t.end ? " to " + fmt(t.end, false) : "") }), left ? el("span", { text: "· " + left + " to do" }) : null])]),
+      el("span", { class: "rmain" }, [el("span", { class: "rname", text: t.name || "Trip" }), el("span", { class: "rmeta" }, [el("span", { class: "cat" }, [el("span", { class: "ci", "aria-hidden": "true", text: TRIP_ICON }), el("span", { text: "Trip" })]), el("span", { text: "· " + fmt(t.start, false) + (t.end ? " to " + fmt(t.end, false) : "") }), left ? el("span", { text: "· " + left + " to do" }) : null])]),
       el("span", { class: "rright" }, [el("span", { class: "dl", text: d === 0 ? "Today" : d + "d to go" })])
     ]);
   }
@@ -556,7 +557,7 @@ textarea { resize: vertical; min-height: 64px; }
       : el("div", { class: "trip-cd" }, [el("b", { class: "num", text: String(d) }), el("span", { text: d === 1 ? "day to go" : "days to go" })]);
     var fl = (t.flights || []).length;
     return el("button", { type: "button", class: "trip" + (past ? " past" : ""), onclick: function () { openTrip(t.id); } }, [
-      el("div", { class: "trip-top" }, [el("div", {}, [el("div", { class: "trip-name", text: t.name || "Trip" }), el("div", { class: "note", text: (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") })]), cd]),
+      el("div", { class: "trip-top" }, [el("div", {}, [el("div", { class: "trip-name" }, [el("span", { class: "ci", "aria-hidden": "true", text: TRIP_ICON + " " }), t.name || "Trip"]), el("div", { class: "note", text: (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") })]), cd]),
       el("div", { class: "note", text: (fl ? fl + " flight" + (fl === 1 ? "" : "s") + " · " : "") + (cl.length ? done + " of " + cl.length + " prep done" : "No checklist") + " · " + (who(t.travellers) === "Shared" ? "Both of us" : t.travellers) }),
       cl.length ? el("div", { class: "pbar", "aria-hidden": "true" }, [bar]) : null
     ]);
@@ -799,7 +800,7 @@ textarea { resize: vertical; min-height: 64px; }
     var t = byId(trips, openId), s = $("sheet"); if (!t) { closeSheet(); return; }
     var add = $("clNew") ? $("clNew").value : "";
     s.textContent = "";
-    s.appendChild(head(t.name || "Trip", (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") + " · " + who(t.travellers)));
+    s.appendChild(head(t.name || "Trip", TRIP_ICON + " " + (t.destination ? t.destination + " · " : "") + fmt(t.start, false) + (t.end ? " to " + fmt(t.end) : "") + " · " + who(t.travellers)));
     // Passport check against stored ID expiries
     var warn = items.filter(function (i) { return i.category === "Identity" && i.due && /passport/i.test(i.name) && daysUntil(i.due) < daysUntil(t.end || t.start) + 182; });
     warn.forEach(function (i) { s.appendChild(el("div", { class: "banner" }, [el("span", { text: i.name + " expires " + fmt(i.due) + ", less than 6 months after this trip. Some countries won't let you in." })])); });
