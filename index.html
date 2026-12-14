@@ -217,11 +217,28 @@ details.donebox .rows { margin-top: 10px; }
 .ncard b { font-size: 1.02rem; font-weight: 700; }
 .ncard .snip { color: var(--muted); font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .ncard small { color: var(--muted); font-size: .78rem; }
+.todo-add { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.todo-add input, .todo-add select { background: var(--field); box-shadow: none; }
+.td { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.td:last-child { border-bottom: 0; }
+.td input[type=checkbox] { width: 24px; height: 24px; flex: none; accent-color: var(--accent); margin: 0; padding: 0; box-shadow: none; }
+.td .tdm { flex: 1; border: 0; background: none; text-align: left; padding: 4px 0; display: flex; flex-direction: column; gap: 2px; color: var(--ink); min-height: 40px; justify-content: center; }
+.td .tdt { font-weight: 500; overflow-wrap: anywhere; }
+.td .tdx { color: var(--muted); font-size: .82rem; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.td.done .tdt { text-decoration: line-through; color: var(--muted); }
 .nbody { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 1rem; line-height: 1.6; }
 .nbody a { color: var(--accent); }
 </style>
   <main id="notesPage" class="page" hidden>
-    <div class="top"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
+    <div class="top"><h2>To-do list</h2><span class="note num" id="todoCount"></span></div>
+    <form class="todo-add" id="todoForm" autocomplete="off">
+      <input id="tdText" placeholder="Add a to-do, e.g. Book the boiler service" aria-label="New to-do">
+      <div class="frow"><input id="tdDue" type="date" aria-label="Due date (optional)"><select id="tdWho" aria-label="Who it's for"></select><button class="btn primary" type="submit" style="flex:0 0 auto">Add</button></div>
+    </form>
+    <div class="rows" id="todoList"></div>
+    <p class="note" id="todoEmpty" hidden>Nothing to do. Add anything you both need to remember.</p>
+    <details class="donebox" id="todoDoneBox" hidden><summary id="todoDoneSum"></summary><div class="rows" id="todoDoneList"></div><button class="mini" type="button" id="todoClear" style="margin-top:10px">Clear done items</button></details>
+    <div class="top" style="margin-top:8px"><h2>Notes</h2><button class="btn primary" id="addNote" type="button">Add note</button></div>
     <input class="search" id="noteSearch" type="search" placeholder="Search notes" aria-label="Search notes" hidden>
     <div class="notes" id="noteList"></div>
     <p class="note" id="noteEmpty" hidden>No notes yet. Add one for anything worth keeping: the Wi-Fi password location, the boiler model, a plumber you liked.</p>
@@ -246,7 +263,7 @@ details.donebox .rows { margin-top: 10px; }
   <button type="button" data-page="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>All items</span></button>
   <button type="button" class="add" id="addBtn"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span>Add</span></button>
   <button type="button" data-page="trips"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-2 1z"/><path d="M3 21h18"/></svg><span>Trips</span></button>
-  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Notes</span></button>
+  <button type="button" data-page="notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1"/><path d="m4 15.5 1.5 1.5L8 14.5M11 6.5h10M11 16h10"/></svg><span>Lists</span></button>
   <button type="button" id="settingsBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 </nav>
 
@@ -317,7 +334,7 @@ textarea { resize: vertical; min-height: 64px; }
 <script>
 (function () {
   "use strict";
-  var db = null, items = [], trips = [], notes = [], noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
+  var db = null, items = [], trips = [], notes = [], todos = [], noteQuery = "", loaded = false, me = "", demo = false, readOnly = false;
   var settings = { people: ["Rex", "Emily"], currency: "GBP", remindDays: 30 };
   var page = "home", kindFilter = "all", whoFilter = "all", query = "", sortBy = "due";
   try { sortBy = localStorage.getItem("hh-sort") || "due"; } catch (e) {}
@@ -608,8 +625,67 @@ textarea { resize: vertical; min-height: 64px; }
     $("addNote").hidden = readOnly;
   }
 
+  // ---------- To-do list ----------
+  function todoRow(t) {
+    var cb = el("input", { type: "checkbox", "aria-label": (t.done ? "Mark not done: " : "Mark done: ") + t.text }); cb.checked = !!t.done; cb.disabled = readOnly;
+    cb.addEventListener("change", function () { db.doc("hh_todos/" + t.id).update({ done: cb.checked, doneAt: cb.checked ? now() : "", doneBy: cb.checked ? me : "" }).catch(writeFailed); });
+    var d = t.due && !t.done ? daysUntil(t.due) : null, extra = [];
+    if (t.due) extra.push(el("span", { text: (t.done ? "Was due " : "Due ") + fmt(t.due, false) }));
+    if (d !== null) extra.push(dlBadge(d, d < 0 || d <= 2 ? "bad" : d <= 7 ? "warn" : "ok"));
+    if (t.who && t.who !== "Shared") extra.push(el("span", { text: (extra.length ? "· " : "") + t.who }));
+    if (t.done && t.doneBy) extra.push(el("span", { text: (extra.length ? "· " : "") + "done by " + t.doneBy }));
+    return el("div", { class: "td" + (t.done ? " done" : "") }, [cb,
+      el("button", { type: "button", class: "tdm", onclick: function () { openTodo(t.id); } }, [el("span", { class: "tdt", text: t.text }), extra.length ? el("span", { class: "tdx" }, extra) : null])]);
+  }
+  function renderTodos() {
+    var open = todos.filter(function (t) { return !t.done; }).sort(function (a, b) {
+      if (a.due && b.due) return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; if (a.due) return -1; if (b.due) return 1; return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1; });
+    var done = todos.filter(function (t) { return t.done; }).sort(function (a, b) { return (b.doneAt || "") < (a.doneAt || "") ? -1 : 1; });
+    var l = $("todoList"); l.textContent = ""; open.forEach(function (t) { l.appendChild(todoRow(t)); });
+    l.hidden = !open.length; $("todoEmpty").hidden = !(loaded && !open.length);
+    $("todoCount").textContent = loaded ? open.length + " to do" : "";
+    $("todoDoneBox").hidden = !done.length; $("todoDoneSum").textContent = "Done (" + done.length + ")";
+    var dl = $("todoDoneList"); dl.textContent = ""; done.slice(0, 50).forEach(function (t) { dl.appendChild(todoRow(t)); });
+    $("todoForm").hidden = readOnly; $("todoClear").hidden = readOnly;
+    var ws = $("tdWho"), cur = ws.value; ws.textContent = ""; opts(ws, [["Shared", "Either of us"]].concat(settings.people.map(function (p) { return [p, p]; })), cur || "Shared"); if (!ws.value) ws.value = "Shared";
+  }
+  $("todoForm").addEventListener("submit", function (e) {
+    e.preventDefault(); var v = $("tdText").value.trim(); if (!v) { $("tdText").focus(); return; }
+    if (looksSensitive(v)) { toast(SENS_MSG); return; }
+    var id = db.collection("hh_todos").doc().id;
+    db.doc("hh_todos/" + id).set({ text: v, due: $("tdDue").value || "", who: $("tdWho").value || "Shared", done: false, createdAt: now(), addedBy: me }).then(function () { $("tdText").value = ""; $("tdDue").value = ""; $("tdWho").value = "Shared"; $("tdText").focus(); }, writeFailed);
+  });
+  $("todoClear").addEventListener("click", function () {
+    var b = $("todoClear"), done = todos.filter(function (t) { return t.done; });
+    if (b.getAttribute("data-armed") !== "1") { b.setAttribute("data-armed", "1"); b.textContent = "Tap again to clear " + done.length; setTimeout(function () { b.removeAttribute("data-armed"); b.textContent = "Clear done items"; }, 4000); return; }
+    b.removeAttribute("data-armed"); b.textContent = "Clear done items";
+    var chain = Promise.resolve(); done.forEach(function (t) { chain = chain.then(function () { return db.doc("hh_todos/" + t.id).delete(); }); });
+    chain.then(function () { toast("Cleared " + done.length + " done " + (done.length === 1 ? "item" : "items")); }, writeFailed);
+  });
+  function openTodo(id) {
+    var t = byId(todos, id); if (!t) return;
+    if (readOnly) return;
+    mode = "todo"; openId = id; if ($("scrim").hidden) openSheet();
+    var s = $("sheet"); s.textContent = "";
+    s.appendChild(head("Edit to-do", "Added" + (t.addedBy ? " by " + t.addedBy : "") + (t.createdAt ? " on " + new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")));
+    var ws = opts(el("select", { id: "eTdWho" }), [["Shared", "Either of us"]].concat(settings.people.map(function (p) { return [p, p]; })));
+    var del = el("button", { class: "btn danger", type: "button", text: "Delete" }), armed = false;
+    del.addEventListener("click", function () { if (!armed) { armed = true; del.textContent = "Tap again to delete"; setTimeout(function () { armed = false; del.textContent = "Delete"; }, 4000); return; } removeDoc("hh_todos/" + t.id); });
+    s.appendChild(el("form", { class: "box", onsubmit: function (e) {
+      e.preventDefault(); var v = $("eTdText").value.trim(); if (!v) { $("eTdErr").textContent = "Write what needs doing."; return; }
+      if (looksSensitive(v)) { $("eTdErr").textContent = SENS_MSG; return; }
+      db.doc("hh_todos/" + t.id).update({ text: v, due: $("eTdDue").value || "", who: $("eTdWho").value }).then(function () { toast("Saved"); closeSheet(); }, writeFailed);
+    } }, [
+      el("label", { for: "eTdText" }, ["To-do", el("input", { id: "eTdText", autocomplete: "off" })]),
+      el("div", { class: "frow" }, [el("label", { for: "eTdDue" }, ["Due date (optional)", el("input", { id: "eTdDue", type: "date" })]), el("label", { for: "eTdWho" }, ["Who it's for", ws])]),
+      el("div", { class: "err", id: "eTdErr", role: "alert" }),
+      el("div", { class: "actions" }, [el("button", { class: "btn primary", type: "submit", text: "Save" }), del])
+    ]));
+    $("eTdText").value = t.text || ""; $("eTdDue").value = t.due || ""; ws.value = t.who || "Shared";
+  }
+
   function render() {
-    renderHome(); renderItems(); renderTrips(); renderNotes();
+    renderHome(); renderItems(); renderTrips(); renderNotes(); renderTodos();
     ["home", "items", "trips", "notes"].forEach(function (p) { $(p + "Page").hidden = page !== p; });
     $("summary").hidden = page !== "home";
     Array.prototype.forEach.call(document.querySelectorAll(".bnav [data-page]"), function (b) { b.setAttribute("aria-current", b.getAttribute("data-page") === page ? "page" : "false"); });
@@ -645,6 +721,7 @@ textarea { resize: vertical; min-height: 64px; }
       opt("ID or document expiry", "Passports, driving licences, visas, warranties", function () { openForm(null, "Identity"); }),
       opt("Servicing or maintenance", "Gas boiler service, chimney sweep, smoke alarm test: record when it was last done", function () { openForm(null, "Maintenance"); }),
       opt("Trip", "Flights, booking references and a prep checklist", function () { openTripForm(null); }),
+      opt("To-do", "Something one of you needs to do, with an optional due date", function () { closeSheet(); goPage("notes"); setTimeout(function () { try { $("tdText").focus(); } catch (e) {} }, 50); }),
       opt("Note", "Anything else worth keeping, with a title", function () { openNoteForm(null); })
     ]));
   });
@@ -1019,7 +1096,7 @@ textarea { resize: vertical; min-height: 64px; }
         el("h3", { text: "Backup" }),
         el("p", { class: "note", text: "Copies everything as text you can paste into a note or file for safekeeping." }),
         el("button", { class: "btn", type: "button", text: "Copy all data", onclick: function () {
-          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes }, null, 2);
+          var txt = JSON.stringify({ exported: now(), settings: settings, items: items, trips: trips, notes: notes, todos: todos }, null, 2);
           try { navigator.clipboard.writeText(txt).then(function () { toast("Copied " + items.length + " items, " + trips.length + " trips and " + notes.length + " notes"); }, function () { toast("Copy isn't available here."); }); } catch (e) { toast("Copy isn't available here."); }
         } }),
         el("label", { for: "sImport" }, ["Bring in a backup", el("textarea", { id: "sImport", placeholder: "Paste the text from Copy all data here", style: "min-height:90px" })]),
@@ -1034,14 +1111,15 @@ textarea { resize: vertical; min-height: 64px; }
   function importBackup() {
     var err = $("sImpErr"), btn = $("sImpBtn"); err.textContent = "";
     var data; try { data = JSON.parse($("sImport").value); } catch (e) { err.textContent = "That isn't a backup. Paste the whole text from Copy all data."; return; }
-    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [];
-    if (!its.length && !trs.length && !nts.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
+    var its = Array.isArray(data && data.items) ? data.items : [], trs = Array.isArray(data && data.trips) ? data.trips : [], nts = Array.isArray(data && data.notes) ? data.notes : [], tds = Array.isArray(data && data.todos) ? data.todos : [];
+    if (!its.length && !trs.length && !nts.length && !tds.length) { err.textContent = "That backup has no items, trips or notes in it."; return; }
     function clean(o) { var b = {}; Object.keys(o || {}).forEach(function (k) { if (k !== "id") b[k] = o[k]; }); return b; }
     function okId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null; }
     btn.disabled = true; btn.textContent = "Adding\u2026";
     var chain = Promise.resolve();
     its.forEach(function (o) { var id = okId(o.id) || db.collection("hh_items").doc().id; chain = chain.then(function () { return db.doc("hh_items/" + id).set(clean(o)); }); });
     trs.forEach(function (o) { var id = okId(o.id) || db.collection("hh_trips").doc().id; chain = chain.then(function () { return db.doc("hh_trips/" + id).set(clean(o)); }); });
+    tds.forEach(function (o) { var id = okId(o.id) || db.collection("hh_todos").doc().id; chain = chain.then(function () { return db.doc("hh_todos/" + id).set(clean(o)); }); });
     nts.forEach(function (o) { var id = okId(o.id) || db.collection("hh_notes").doc().id; chain = chain.then(function () { return db.doc("hh_notes/" + id).set(clean(o)); }); });
     chain.then(function () { toast("Added " + its.length + " items, " + trs.length + " trips and " + nts.length + " notes"); closeSheet(); },
       function (e) { btn.disabled = false; btn.textContent = "Add from backup"; writeFailed(e); });
@@ -1118,11 +1196,12 @@ textarea { resize: vertical; min-height: 64px; }
     function norm(s) { var o = Object.assign({}, s.data()); o.id = s.id; o.amountP = Number(o.amountP) || 0; o.links = Array.isArray(o.links) ? o.links.filter(function (l) { return l && typeof l.url === "string"; }) : []; if (!o.freq) o.freq = ({ month: "monthly", quarter: "quarterly", year: "yearly" })[o.per] || "oneoff"; return o; }
     unsubs.push(db.collection("hh_items").onSnapshot(function (snap) { items = snap.docs.map(norm); if (!snap.metadata.fromCache) { clearTimeout(timer); if (!demo) setStatus(""); } loaded = true; render(); if (!snap.metadata.fromCache) maybeOfferImport(); }, failed));
     unsubs.push(db.collection("hh_trips").onSnapshot(function (snap) { trips = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, failed));
+    unsubs.push(db.collection("hh_todos").onSnapshot(function (snap) { todos = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.collection("hh_notes").onSnapshot(function (snap) { notes = snap.docs.map(function (s) { var o = Object.assign({}, s.data()); o.id = s.id; return o; }); render(); }, function () {}));
     unsubs.push(db.doc("hh_settings/main").onSnapshot(function (s) { if (s.exists) { var x = s.data(); settings = { people: Array.isArray(x.people) && x.people.length === 2 ? x.people : settings.people, currency: x.currency || "GBP", remindDays: x.remindDays || 30 }; render(); } }, function () {}));
     function failed(e) { clearTimeout(timer); loaded = true; if (e && e.code === "permission-denied") showNotAllowed(); else setStatus("Couldn't load your data. Reload the page to try again."); render(); }
   }
-  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; loaded = false; }
+  function stopData() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; db = null; items = []; trips = []; notes = []; todos = []; loaded = false; }
   function showApp(on) { $("app").hidden = !on; $("signIn").hidden = on; }
   var auth = null;
   function showNotAllowed() {
